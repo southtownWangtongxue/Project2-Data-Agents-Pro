@@ -34,9 +34,13 @@ jobs:
       - name: Validate OpenWiki output
         run: python scripts/validate_openwiki.py --root knowledge/data-platform/openwiki
 
+      - name: Publish target check
+        if: vars.KNOWLEDGE_API_URL == ''
+        run: echo "::notice::KNOWLEDGE_API_URL 未配置，自动发布已跳过；请在部署机本地手动调用 publish-wiki。"
+
   publish:
     needs: validate
-    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && vars.KNOWLEDGE_API_URL != ''
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
