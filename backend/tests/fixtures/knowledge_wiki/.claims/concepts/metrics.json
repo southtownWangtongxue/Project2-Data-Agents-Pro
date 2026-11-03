@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:test",
+  "claims": [
+    {
+      "id": "claim_active_customer",
+      "statement": "活跃客户指最近 30 天内有成功订单的客户。",
+      "evidence": [
+        {"resource": "repo://metrics.md#L1-L10", "version": "test"}
+      ]
+    }
+  ]
+}

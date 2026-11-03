@@ -8,7 +8,7 @@
 
 ```
 ┌──────────────────────────────────────────────┐
-│  表现层     React 19 + Ant Design X + ECharts   │  用户界面
+│  表现层     React 18.3 + Ant Design X + ECharts │  用户界面
 ├──────────────────────────────────────────────┤
 │  网关层     FastAPI (REST + SSE Streaming)    │  请求路由
 ├──────────────────────────────────────────────┤
@@ -24,7 +24,7 @@
 
 ### 表现层
 
-- 基于 **React 19** + **Vite 6** + **TypeScript** 构建（源码位于 `frontend-react/`）
+- 基于 **React 18.3** + **Vite 5** + **TypeScript** 构建（源码位于 `frontend-react/`）
 - UI 组件库：**Ant Design X 2.9**（Bubble.List / Sender / Conversations / Welcome / Prompts / ThoughtChain / Actions / Attachments）+ **Ant Design 6**（ConfigProvider 暗色令牌）
 - 流式层：**@ant-design/x-sdk** 的 `XStream` 解析后端 SSE；**@ant-design/x-markdown** 渲染流式 Markdown（`streaming.hasNextChunk`）
 - 可视化：**ECharts**（图表渲染）+ 后端下发的 ECharts JSON 动态配置
@@ -37,9 +37,10 @@
 - 核心路由：
   - `POST /api/v1/chat/completions` — 对话入口（SSE 流式返回）
   - `POST /api/v1/chat/approve` — 管理员审批回调
-  - `POST /api/v1/chat/stop` — 中断 Agent 执行
+  - `POST /api/v1/chat/cancel` — 中断 Agent 执行
   - `GET /api/v1/datasource/list` — 数据源列表
   - `POST /api/v1/export/excel` — 文件导出
+  - `/api/v1/knowledge/*` — 空间 / 文档 / 发布 / 回滚 / ACL 检索
 
 ### 编排层
 
@@ -55,18 +56,32 @@
 ### 基座层
 
 - **LLM Client**：封装 Qwen/GLM 大模型调用，支持统一接口切换
-- **RAG Engine**：文档切片 → Embedding → Milvus 向量检索
+- **RAG Engine**：Wiki/文档 section 切片 → DashScope Embedding → Milvus `kb_chunks`
+- **Knowledge ACL**：`KnowledgePrincipal` + `accessible_space_ids`，检索前过滤空间
 - **DB Connector**：SQLAlchemy 多方言会话管理
 
 ### Harness 对齐层（feature flag 门控）
 
 借鉴 DeepSeek Harness 设计模式落地的能力层：**事件溯源**（`event_sourcing.py`，append-only 会话事件日志 + surface 投影 + Fork）、**分层提示词**（`prompt_section.py`，order 排序 + 作用域遮蔽组装）、**能力接缝**（`seam.py`，search/storage 后端可替换）、**类型化流式协议**（`stream_protocol.py`，只增不删）。均以 feature flag 门控（默认关闭，旧行为可用），落地状态与差距见 [Harness 架构落地差距分析](../reference/harness-landing-gap-analysis.md)。
 
+### 知识库与 ACL
+
+- **空间**：`personal`（本人）、`team`（成员）、`org`（全员只读）；
+- **角色**：`viewer < editor < publisher < owner`，平台管理员跨空间兜底；
+- **检索**：`KnowledgePrincipal` 取当前用户 → `accessible_space_ids()` → 按
+  `active_version/uploads` 查 `kb_chunks`，不做“先召回再过滤”；
+- **发布**：OpenWiki 产物 → `publish-wiki`（GitOps）→ 成功切换 `active_version`；
+  失败保留旧版本；回滚只切换指针；
+- **引用**：`retrieve_knowledge` 返回 `snippet/score/citation`，`search_knowledge`
+  保留兼容并生成带引用回答；
+- **审计**：发布/回滚/成员/文档操作写 `kb_audit`。
+
 ### 存储层
 
 - **业务数据库**：MySQL / PostgreSQL / SQL Server / Oracle（用户真实数据）
-- **向量数据库**：Milvus 2.x（知识库文档索引）
+- **向量数据库**：Milvus 2.x（`kb_chunks`：space_id/doc_id/status/version）
 - **缓存/状态**：Redis（Graph 中断状态快照 + 限流计数）
+- **知识元数据**：MySQL `kb_space/kb_space_member/kb_document/kb_wiki_version/kb_audit`
 
 ---
 

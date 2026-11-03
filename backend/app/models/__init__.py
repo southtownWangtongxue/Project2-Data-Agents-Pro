@@ -19,6 +19,14 @@ async def create_tables():
     from app.models.user import SysUser  # noqa: F401
     from app.models.session import ChatSession, ChatNode, SessionEvent  # noqa: F401
     from app.models.approval import ApprovalRecord  # noqa: F401
+    from app.models.preference import UserCapabilityPref  # noqa: F401
+    from app.models.knowledge import (  # noqa: F401
+        KbAudit,
+        KbDocument,
+        KbSpace,
+        KbSpaceMember,
+        KbWikiVersion,
+    )
 
     engine = get_engine()
     async with engine.begin() as conn:
@@ -87,6 +95,12 @@ async def create_tables():
     async with factory() as session:
         await seed_default_users(session)
         try:
+            # 知识库迁移：为所有用户补齐 personal 空间
+            from app.knowledge.access import ensure_personal_spaces_for_all
+
+            created = await ensure_personal_spaces_for_all(session)
+            if created:
+                logger.info("[models] 已补齐 %d 个 personal 知识空间", created)
             await session.commit()
         except Exception:
             await session.rollback()

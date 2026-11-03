@@ -14,12 +14,13 @@ from app.core.usage_metrics import (
 )
 
 
-def _chunk(content="", usage=None, tool_call_chunks=None):
+def _chunk(content="", usage=None, tool_call_chunks=None, response_metadata=None):
     """构造伪 AIMessageChunk。"""
     return SimpleNamespace(
         content=content,
         tool_call_chunks=tool_call_chunks or [],
         usage_metadata=usage,
+        response_metadata=response_metadata or {},
     )
 
 
@@ -90,6 +91,37 @@ class TestUsageMeter:
         m = UsageMeter()
         m.observe_usage(80, 12, 8)
         assert (m.input_tokens, m.output_tokens, m.cached_tokens) == (80, 12, 8)
+
+    def test_cached_tokens_fallback_to_response_metadata(self):
+        """网关把缓存量放在 prompt_tokens_details 而非 usage_metadata 时也要读到。"""
+        m = UsageMeter()
+        m.observe_chunk(_chunk(
+            content="正文",
+            usage={"input_tokens": 100, "output_tokens": 20},
+            response_metadata={
+                "token_usage": {
+                    "prompt_tokens": 100,
+                    "completion_tokens": 20,
+                    "prompt_tokens_details": {"cached_tokens": 40},
+                },
+            },
+        ))
+        assert (m.input_tokens, m.output_tokens, m.cached_tokens) == (100, 20, 40)
+
+    def test_usage_only_in_response_metadata(self):
+        """部分兼容网关完全不带 usage_metadata，只有 token_usage。"""
+        m = UsageMeter()
+        m.observe_chunk(_chunk(
+            content="正文",
+            response_metadata={
+                "token_usage": {
+                    "prompt_tokens": 200,
+                    "completion_tokens": 10,
+                    "prompt_cache_hit_tokens": 80,
+                },
+            },
+        ))
+        assert (m.input_tokens, m.output_tokens, m.cached_tokens) == (200, 10, 80)
 
     def test_zero_input_no_div_error(self):
         m = UsageMeter()

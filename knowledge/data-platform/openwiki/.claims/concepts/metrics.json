@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:metrics-20261102",
+  "claims": [
+    {
+      "id": "metric_session_count",
+      "statement": "会话数只统计 archived=0 的 chat_sessions，并按 created_at 归属周期。",
+      "evidence": [
+        {"resource": "repo://knowledge/data-platform/source/metrics.md#L5-L20", "version": "2026-11-02"}
+      ]
+    },
+    {
+      "id": "metric_approval_rate",
+      "statement": "审批通过率的分母是 approve 与 reject 记录数之和，无记录时返回 null。",
+      "evidence": [
+        {"resource": "repo://knowledge/data-platform/source/metrics.md#L70-L95", "version": "2026-11-02"}
+      ]
+    },
+    {
+      "id": "metric_tool_chain",
+      "statement": "tool_chain 指标是事件数，不是工具调用次数。",
+      "evidence": [
+        {"resource": "repo://knowledge/data-platform/source/metrics.md#L55-L68", "version": "2026-11-02"}
+      ]
+    }
+  ]
+}

@@ -16,6 +16,7 @@ export default defineConfig({
       { text: '上手', link: '/guide/quick-start' },
       { text: '理解系统', link: '/guide/architecture' },
       { text: '使用与集成', link: '/api/introduction' },
+      { text: '知识库', link: '/knowledge/openwiki' },
       { text: '二次开发', link: '/develop/frontend-dev' },
       { text: '质量', link: '/qa/01_功能测试用例集' },
       { text: '归档', link: '/archive/' },
@@ -59,8 +60,18 @@ export default defineConfig({
         { text: '鉴权说明', link: '/api/introduction' },
         { text: '对话与审批接口', link: '/api/chat-api' },
         { text: '安全与审批流', link: '/advanced/security' },
-        { text: 'RAG 知识库配置', link: '/advanced/rag-config' },
+        { text: 'RAG 与知识库配置', link: '/advanced/rag-config' },
         { text: '接入新数据库', link: '/advanced/database-access' },
+      ],
+      '/knowledge/': [
+        {
+          text: '知识库',
+          items: [
+            { text: 'OpenWiki GitOps', link: '/knowledge/openwiki' },
+            { text: '空间与权限', link: '/knowledge/permissions' },
+            { text: 'RAG 与知识库配置', link: '/advanced/rag-config' },
+          ],
+        },
       ],
       '/develop/': [
         { text: '前端二次开发', link: '/develop/frontend-dev' },

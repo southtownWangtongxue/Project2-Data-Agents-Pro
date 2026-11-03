@@ -76,22 +76,38 @@ async def generate_sql(
     return sql
 
 
-async def execute_sql(engine: AsyncEngine, sql: str) -> dict:
+async def execute_sql(
+    engine: AsyncEngine,
+    sql: str,
+    *,
+    max_rows: int | None = None,
+) -> dict:
     """
     执行 SQL 语句并返回结果。
 
     参数:
         engine: SQLAlchemy 异步引擎
         sql: 要执行的 SQL 语句
+        max_rows: 可选的结果行上限；非空时只取 `max_rows + 1` 行用于判断截断，
+            避免一次性把超大结果集读进内存。默认 None 保持 legacy 行为。
 
     返回:
         {"success": bool, "data": list[dict], "error": str | None}
         其中 data 为查询结果行列表，每行为一个字典；
         查询语句无匹配行时 data=[]（空结果集，不是 affected_rows 占位行）；
         非查询语句时 data 包含 affected_rows 信息。
+        注意：传入 max_rows 时 data 可能被提前截断，调用方应结合行数判断 truncated。
     """
     try:
         async with engine.connect() as conn:
+            # 尽力为 PostgreSQL 设置服务端语句超时；外层 run_sql 还有
+            # asyncio.wait_for 兜底，因此这里失败不影响主流程。
+            if engine.dialect.name == "postgresql":
+                try:
+                    await conn.exec_driver_sql("SET LOCAL statement_timeout = 60000")
+                except Exception:  # noqa: BLE001 —— 方言/驱动不支持时由外层超时兜底
+                    pass
+
             result = await conn.execute(text(sql))
 
             # returns_rows 是「该语句是否返回结果集」的结构性判定
@@ -101,7 +117,11 @@ async def execute_sql(engine: AsyncEngine, sql: str) -> dict:
             # 零行 SELECT 不抛异常，被伪装成 affected_rows 单行，
             # 下游 run_sql 因此呈现 row_count=1（交接文档 §4.3 遗留）。
             if result.returns_rows:
-                rows = result.fetchall()
+                if max_rows is not None and max_rows > 0:
+                    # 多取一行用于判断「是否还有更多」，不读全量结果集
+                    rows = result.fetchmany(max_rows + 1)
+                else:
+                    rows = result.fetchall()
                 columns = list(result.keys())
                 data = [dict(zip(columns, row)) for row in rows]
             else:

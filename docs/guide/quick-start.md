@@ -6,8 +6,8 @@
 
 | 组件 | 最低版本 | 说明 |
 |------|---------|------|
-| Python | 3.10+ | 推荐 3.11，使用 uv 管理依赖 |
-| Node.js | 18+ | 前端构建与开发服务器 |
+| Python | 3.11+ | 当前验证 3.12，使用 uv 管理依赖 |
+| Node.js | 18+ | 前端构建与开发服务器；OpenWiki 生成使用 22.22 |
 | Docker | 20.10+ | 运行 Redis、Milvus、测试数据库 |
 | Docker Compose | 2.0+ | 编排多容器服务 |
 | Git | 2.30+ | 版本控制 |
@@ -36,26 +36,34 @@ cp .env.example .env
 编辑 `.env` 文件，至少需要配置以下变量：
 
 ```ini
-# LLM 配置（私有化部署的 Qwen 或 GLM）
+# LLM / Provider（实际 provider 配置优先从 configs/llm_providers.json 读取）
 LLM_BASE_URL=http://your-llm-server:8000/v1
 LLM_API_KEY=your-api-key
 LLM_MODEL_NAME=qwen2.5-72b-instruct
 
-# Milvus 向量库
+# MySQL / Milvus / Redis（docker-compose 会覆盖容器内地址）
+MYSQL_HOST=localhost
+MYSQL_PORT=3306
+MYSQL_USER=root
+MYSQL_PASSWORD=your-password
+MYSQL_DATABASE=business_db
+
 MILVUS_HOST=localhost
 MILVUS_PORT=19530
 
-# 业务数据库（示例）
-DB_HOST=localhost
-DB_PORT=3306
-DB_USER=root
-DB_PASSWORD=your-password
-DB_NAME=business_db
-DB_DIALECT=mysql
+REDIS_URL=redis://localhost:6379/0
 
-# Redis
-REDIS_HOST=localhost
-REDIS_PORT=6379
+# Embedding（阿里云 DashScope）
+DASHSCOPE_API_KEY=sk-xxx
+EMBEDDING_MODEL=qwen3.7-text-embedding-flash
+EMBEDDING_BASE_URL=https://dashscope.aliyuncs.com/compatible-mode/v1
+EMBEDDING_BATCH_SIZE=10
+
+# 知识库
+KNOWLEDGE_COLLECTION_NAME=kb_chunks
+KNOWLEDGE_WIKI_ROOT=../knowledge
+# CI 发布 token，不要提交到仓库
+KNOWLEDGE_PUBLISH_TOKEN=<openssl rand -base64 32>
 ```
 
 ## 第三步：启动基础设施
@@ -91,13 +99,13 @@ uv sync --group dev
 uv run data-agent
 
 # 或者直接使用 uvicorn
-uv run uvicorn app.main:app --reload --port 8000
+uv run uvicorn app.main:app --reload --port 8001
 ```
 
-启动成功后，后端服务运行在 `http://localhost:8000`，API 文档自动生成在：
+启动成功后，后端服务运行在 `http://localhost:8001`，API 文档自动生成在：
 
-- Swagger UI：`http://localhost:8000/docs`
-- ReDoc：`http://localhost:8000/redoc`
+- Swagger UI：`http://localhost:8001/docs`
+- ReDoc：`http://localhost:8001/redoc`
 
 ## 第六步：安装前端依赖
 
@@ -107,7 +115,7 @@ npm install
 ```
 
 ::: tip 前端目录说明
-当前维护的前端位于 `frontend-react/`（React 19 + Ant Design X）。仓库中的 `frontend/` 是已冻结的历史 Vue 3 版本，仅作归档参考，镜像构建与开发脚本均不再引用。
+当前维护的前端位于 `frontend-react/`（React 18.3 + Ant Design X）。仓库中的 `frontend/` 是已冻结的历史 Vue 3 版本，仅作归档参考，镜像构建与开发脚本均不再引用。
 :::
 
 ## 第七步：启动前端
@@ -155,6 +163,18 @@ server: {
 ### LLM 连接失败
 
 检查 `.env` 中的 `LLM_BASE_URL` 和 `LLM_API_KEY` 配置，确认私有化部署的大模型服务可正常访问。
+
+## 第九步：验证知识库（可选）
+
+启动后打开 `http://localhost:5173/admin/knowledge`：
+
+1. 确认空间列表出现 `personal-<user>`；
+2. 管理员可创建 `team` / `org` 空间；
+3. `data-platform` 若已有 `active_version`，在「检索测试」输入
+   「会话数口径是什么」应返回 Wiki 引用；
+4. 发布/回滚需要 `publisher` 或管理员权限。
+
+GitOps / CI 配置见 [知识库文档](../knowledge/openwiki.md)。
 
 ## 下一步
 

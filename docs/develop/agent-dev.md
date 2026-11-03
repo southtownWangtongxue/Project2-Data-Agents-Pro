@@ -1,5 +1,10 @@
 # Agent 开发指南
 
+> **2026-11-03 现状**：主路径是 `backend/app/harness/`（DeepAgent + 中间件），
+> `graph/` 的 13 节点为 legacy 归档。知识库工具为 `search_knowledge` 与
+> `retrieve_knowledge`，检索必须走 `KnowledgePrincipal` 的 ACL 过滤；见
+> [架构设计](../guide/architecture.md) 与 [RAG 配置](../advanced/rag-config.md)。
+
 本文档面向需要新增或修改 Agent（智能体）的后端开发者，涵盖 Agent 注册、Graph 节点集成、SSE 事件发送等核心内容。
 
 ---

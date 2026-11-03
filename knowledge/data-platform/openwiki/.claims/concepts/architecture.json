@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:architecture-20261102",
+  "claims": [
+    {
+      "id": "arch_acl_first",
+      "statement": "知识库检索必须先解析可访问 space_id，再查询 Milvus，不做先召回再过滤。",
+      "evidence": [
+        {"resource": "repo://knowledge/data-platform/source/architecture.md#L25-L40", "version": "2026-11-02"}
+      ]
+    },
+    {
+      "id": "arch_ci_token",
+      "statement": "CI 只持有 KNOWLEDGE_PUBLISH_TOKEN，不持有管理员 JWT。",
+      "evidence": [
+        {"resource": "repo://knowledge/data-platform/source/architecture.md#L55-L65", "version": "2026-11-02"}
+      ]
+    }
+  ]
+}

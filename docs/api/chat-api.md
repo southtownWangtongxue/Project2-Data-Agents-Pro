@@ -2,7 +2,7 @@
 
 核心对话接口 `POST /api/v1/chat/completions`，基于 SSE 流式推送实时进度和结果。
 
-> **最后更新**: 2026-06-26 — 更新 SSE 事件类型、新增 node_started、任务清单机制。
+> **最后更新**: 2026-11-03 — 补充 Harness 流式字段、usage / context_compressed 与知识库接口。
 
 ---
 
@@ -20,9 +20,15 @@
     {"role": "user", "content": "查询上个月的销售额TOP10"}
   ],
   "stream": true,
-  "thread_id": "admin:uuid"  // 可选，多轮对话复用
+  "thread_id": "admin:uuid",   // 可选，多轮对话复用
+  "mode": "data",              // data / report / doc / task
+  "thinking": true,            // 深度思考开关
+  "command": "compact"         // 可选：/compact 等斜杠命令
 }
 ```
+
+`attachments`、`references`、`slots`、`skills`、`mcp_servers`、`agents` 由输入框
+`build_request_context` 装配为上下文；`command=compact` 会触发手动上下文压缩。
 
 #### 响应格式
 
@@ -39,16 +45,20 @@ data: {"type": "node_started", "agent": "clarify_plan", "label": "意图分析"}
 | `thread_id` | 流开始时 | `thread_id` |
 | `node_started` | **每个节点开始时** | `agent`, `label` |
 | `thinking` | 节点完成时 | `agent`, `phase`, `content` |
+| `reasoning` | 深度思考增量 | `content`, `channel` |
 | `clarification` | 意图不明确时 | `text`, `options` |
 | `plan` | 执行计划生成后 | `intent`, `intent_label`, `steps`, `chart_suitable` |
-| `tool_call` | 工具调用开始 | `tool_name`, `sql`/`rows`/`cols` |
-| `tool_result` | 工具调用结束 | `tool_name`, `row_count` |
-| `sql` | SQL 生成完成 | `content` |
+| `tool_call` | 工具调用开始 | `name`, `args`, `step_id` |
+| `tool_result` | 工具调用结束 | `name`, `result`/`status` |
+| `sql` | SQL 生成完成 | `content`/`sql` |
 | `result` | 查询结果 | `data`, `columns` |
 | `token` | 流式文本（逐字） | `content` |
 | `chart` | 图表配置 | `config` |
 | `title` | 标题生成 | `content`, `thread_id`, `node_index` |
 | `approval_required` | 高危 SQL 需审批 | `thread_id`, `sql`, `reason` |
+| `quality_feedback` | 质量门反馈 | `text`/`score` |
+| `usage` | 流末用量 | token 明细 + `context` |
+| `context_compressed` | 压缩发生 | `stage`, `before_tokens`, `after_tokens` |
 | `error` | 异常 | `error`, `code`, `recoverable` |
 | `done` | 流结束 | — |
 
@@ -126,5 +136,47 @@ SSE 事件流:
   "thread_id": "admin:uuid",
   "approved": true,
   "comment": "确认安全，允许执行"
+}
+```
+
+---
+
+## 知识库接口
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| `GET` | `/api/v1/knowledge/spaces` | 当前用户可访问空间及角色 |
+| `POST` | `/api/v1/knowledge/spaces` | 管理员创建 team/org 空间 |
+| `GET`/`POST`/`DELETE` | `/api/v1/knowledge/spaces/{id}/members` | 成员管理（owner/admin） |
+| `GET` | `/api/v1/knowledge/spaces/{id}/documents` | 当前版本 + uploads 文档 |
+| `POST` | `/api/v1/knowledge/spaces/{id}/documents` | 上传文档（editor+） |
+| `POST` | `/api/v1/knowledge/spaces/{id}/publish-wiki` | 发布本地目录（JSON） |
+| `POST` | `/api/v1/knowledge/spaces/by-slug/{slug}/publish-wiki/archive` | CI 上传 zip（multipart） |
+| `POST` | `/api/v1/knowledge/spaces/{id}/rollback` | 切换 active_version |
+| `GET` | `/api/v1/knowledge/spaces/{id}/versions` | 版本历史 |
+| `GET` | `/api/v1/knowledge/spaces/{id}/audit` | 审计日志 |
+| `POST` | `/api/v1/knowledge/search` | ACL 过滤检索 |
+
+发布鉴权：
+
+```http
+X-Publish-Token: <KNOWLEDGE_PUBLISH_TOKEN>
+```
+
+CI 使用 service token，不使用管理员 JWT；token 为空时只允许管理员/空间
+`publisher`。归档接口限制 30MB、2000 文件、解压 100MB，并拒绝路径穿越。
+
+检索响应：
+
+```json
+{
+  "hits": [
+    {
+      "snippet": "会话数统计周期内创建的活跃会话数...",
+      "score": 0.645,
+      "source_type": "wiki",
+      "citation": "wiki:concepts/metrics.md#会话数"
+    }
+  ]
 }
 ```

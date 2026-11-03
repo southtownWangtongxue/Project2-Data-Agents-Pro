@@ -8,12 +8,15 @@ RAG Agent —— 知识库检索与增强回答
 """
 import logging
 
-from app.rag.retriever import search_similar
+from app.rag.retriever import search_spaces
 from app.core.llm import get_llm
-from app.core.config import settings
 from app.core.reasoning import extract_reasoning
 from app.core.llm import get_model_name
 from app.core.stream import get_stream_context
+from app.models import get_db_session
+from app.knowledge.access import searchable_spaces
+from app.knowledge.citations import format_context, hit_to_dict
+from app.knowledge.principal import get_knowledge_user
 
 logger = logging.getLogger(__name__)
 
@@ -38,28 +41,53 @@ async def retrieve_knowledge(query: str, top_k: int = 5) -> str:
         return ""
 
     try:
-        results = await search_similar(query, top_k=top_k)
-
-        if not results:
-            logger.info(f"[RAGAgent] 未检索到相关文档: {query[:60]}")
+        hits = await retrieve_knowledge_hits(query, top_k=top_k)
+        if not hits:
+            logger.info("[RAGAgent] 未检索到相关文档: %s", query[:60])
             return ""
-
-        # 将检索结果拼接为 LLM 可用的上下文
-        parts = []
-        for i, item in enumerate(results, 1):
-            score = item.get("score", 0)
-            content = item.get("content", "")
-            if content.strip():
-                parts.append(f"[参考片段 {i} (相似度: {score:.2f})]\n{content}")
-
-        context = "\n\n".join(parts)
-        logger.info("[RAGAgent] 检索完成: 查询='%s...', 命中 %d 条", query[:50], len(results))
+        context = format_context(hits)
+        logger.info(
+            "[RAGAgent] 检索完成: 查询='%s...', 命中 %d 条", query[:50], len(hits)
+        )
         return context
-
     except Exception as exc:
         # 任何异常都不应中断主流程
         logger.warning(f"[RAGAgent] 检索异常（已降级）: {exc}")
         return ""
+
+
+async def retrieve_knowledge_hits(
+    query: str,
+    top_k: int = 5,
+    user: dict | None = None,
+) -> list[dict]:
+    """按当前用户 ACL 检索结构化片段；失败/无权限返回空列表。"""
+    if not query or not query.strip():
+        return []
+    principal = user or get_knowledge_user()
+    db = await get_db_session()
+    try:
+        spaces = await searchable_spaces(db, principal)
+    finally:
+        await db.close()
+    if not spaces:
+        return []
+    try:
+        raw = await search_spaces(query, spaces, top_k=top_k)
+    except Exception as exc:  # noqa: BLE001 —— 检索失败不阻断主流程
+        logger.warning("[RAGAgent] 结构化检索异常（已降级）: %s", exc)
+        return []
+    return [
+        hit_to_dict(
+            content=str(item.get("content") or ""),
+            score=float(item.get("score") or 0),
+            metadata=item.get("metadata") or {},
+            space_id=str(item.get("space_id") or ""),
+            space_name=str(item.get("space_name") or ""),
+        )
+        for item in raw
+        if str(item.get("content") or "").strip()
+    ]
 
 
 async def answer_with_rag(question: str) -> str:
@@ -87,8 +115,10 @@ async def answer_with_rag(question: str) -> str:
     # 2. 构造 prompt
     if context:
         system_prompt = (
-            "你是一个智能业务数据助手。请基于以下知识库参考内容回答用户的问题。"
-            "如果参考内容不足以回答问题，请如实说明。请以专业、友好的语气回答。\n\n"
+            "你是一个智能业务数据助手。请严格基于以下知识库参考内容回答用户的问题，"
+            "并在相关结论后用 [citation] 标注来源（使用片段头部给出的来源标识）。"
+            "如果参考内容不足以回答问题，请如实说明，不要用常识补全。"
+            "请以专业、友好的语气回答。\n\n"
             f"=== 知识库参考内容 ===\n{context}"
         )
     else:

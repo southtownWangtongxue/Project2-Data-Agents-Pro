@@ -1,79 +1,102 @@
 /**
- * TurnNavigator.tsx —— 多轮对话节点切换(2026-10-18)
+ * TurnNavigator.tsx —— 右侧「轮次光条」(2026-10-19,参考 dsh)
  *
- * 历史会话按轮次（node_index）切换查看：‹ 第 2/3 轮 › + 轮次下拉。
- * MessageList 依据 currentTurnIndex 过滤消息（带 turn_index 的历史消息）；
- * 旧会话没有 turn_index 时导航条不出现、消息平铺（向后兼容）。
+ * 交互模型:
+ * - 消息区是**完整连续的多轮列表**,不做任何过滤
+ * - 光条 = 用户消息锚点索引;点击 = **平滑滚动定位**到对应用户消息
+ * - 当前轮高亮由**滚动位置**决定(scroll spy),滚动/跳转时自动跟随
+ * - 轮次超出高度时,光条自身可纵向滚动(自动保持当前项可见)
+ *
+ * 定位:由父级(Chat.tsx)渲染在消息区外层,**固定悬浮在右侧居中**,
+ * 不随消息滚动。数据来源:消息列表中的 user 消息(历史/实时通用),
+ * 悬停展示该轮提问。
  */
-import { Dropdown } from 'antd'
-import Icon from '@/components/bits/Icon'
-import { useChatStore } from '@/stores/chat'
+import { useEffect, useRef, useState } from 'react'
+import { Tooltip } from 'antd'
 
-export default function TurnNavigator() {
-  const store = useChatStore()
-  const { turns, currentTurnIndex } = store
-  const { messages } = store.chat
+export interface TurnAnchor {
+  /** 锚点序号(按 user 消息出现顺序) */
+  index: number
+  /** 悬停展示的提问内容 */
+  label: string
+}
 
-  /** 只有历史投影带 turn_index 时才启用轮次切换（实时会话/旧数据不外显） */
-  const hasTurnInfo = messages.some(m => typeof m.turnIndex === 'number')
-  if (!hasTurnInfo || turns.length <= 1) return null
+interface Props {
+  anchors: TurnAnchor[]
+  /** 当前高亮锚点(scroll spy 结果) */
+  activeIndex: number
+  /** 点击锚点:由父组件执行平滑滚动定位 */
+  onSelect: (index: number) => void
+}
 
-  const total = turns.length
-  const idx = Math.min(Math.max(currentTurnIndex, 0), total - 1)
-  const current = turns.find(t => t.index === idx) || turns[idx]
-  const go = (next: number) => {
-    if (next < 0 || next >= total) return
-    store.setTurnIndex(next)
-  }
+export default function TurnNavigator({ anchors, activeIndex, onSelect }: Props) {
+  const railRef = useRef<HTMLDivElement>(null)
+  /** 悬停中的轮次(其他轮次悬停时做动态变化:变长 + 变亮 + 微光) */
+  const [hovered, setHovered] = useState<number | null>(null)
 
-  const menuItems = turns.map((t, i) => ({
-    key: String(t.index),
-    label: (
-      <span className="flex items-center gap-2 text-[13px]">
-        <span className="mono text-[11.5px] text-[var(--text-3)]">{i + 1}</span>
-        <span className="truncate max-w-[320px] text-[var(--text-1)]">{t.title || t.question || `第 ${i + 1} 轮`}</span>
-      </span>
-    ),
-  }))
+  /* 当前项变化时,保证光条内可见(轮次多、光条可滚动时) */
+  useEffect(() => {
+    const rail = railRef.current
+    if (!rail) return
+    const child = rail.children[activeIndex] as HTMLElement | undefined
+    if (!child) return
+    const top = child.offsetTop
+    const bottom = top + child.offsetHeight
+    if (top < rail.scrollTop) rail.scrollTop = top - 8
+    else if (bottom > rail.scrollTop + rail.clientHeight) {
+      rail.scrollTop = bottom - rail.clientHeight + 8
+    }
+  }, [activeIndex])
+
+  /* 单轮会话不需要导航 */
+  if (anchors.length < 2) return null
 
   return (
-    <div className="w-full max-w-[840px] mx-auto px-4 pt-3 flex-shrink-0">
+    <div className="absolute right-3 top-1/2 -translate-y-1/2 z-20 flex flex-col items-center">
       <div
-        className="flex items-center gap-1.5 h-9 px-2 rounded-lg w-fit"
-        style={{ background: 'var(--cockpit-800)', border: '1px solid var(--border)' }}
+        ref={railRef}
+        className="turn-rail flex flex-col items-center gap-[7px] py-1 overflow-y-auto"
+        style={{ maxHeight: 'calc(100vh - 13rem)' }}
+        role="tablist"
+        aria-label="对话轮次导航"
       >
-        <button
-          type="button"
-          onClick={() => go(idx - 1)}
-          disabled={idx <= 0}
-          title="上一轮"
-          className="w-6 h-6 rounded-md bg-transparent border-none cursor-pointer flex items-center justify-center text-[var(--text-3)] hover:text-[var(--text-1)] hover:bg-white/[0.06] transition-colors disabled:opacity-35 disabled:cursor-not-allowed"
-        >
-          <Icon name="arrowLeft" size={14} />
-        </button>
-        <Dropdown
-          trigger={['click']}
-          menu={{ items: menuItems, onClick: ({ key }) => go(Number(key)) }}
-          placement="bottom"
-        >
-          <button
-            type="button"
-            className="flex items-center gap-1.5 px-2 h-6 rounded-md bg-transparent border-none cursor-pointer text-[var(--text-2)] hover:text-[var(--text-1)] hover:bg-white/[0.06] transition-colors max-w-[420px]"
-          >
-            <span className="mono text-[11.5px] text-[var(--text-3)] flex-shrink-0">第 {idx + 1}/{total} 轮</span>
-            <span className="text-[13px] truncate">{current?.title || current?.question || '当前轮次'}</span>
-            <Icon name="arrowDown" size={12} className="flex-shrink-0 text-[var(--text-3)]" />
-          </button>
-        </Dropdown>
-        <button
-          type="button"
-          onClick={() => go(idx + 1)}
-          disabled={idx >= total - 1}
-          title="下一轮"
-          className="w-6 h-6 rounded-md bg-transparent border-none cursor-pointer flex items-center justify-center text-[var(--text-3)] hover:text-[var(--text-1)] hover:bg-white/[0.06] transition-colors disabled:opacity-35 disabled:cursor-not-allowed"
-        >
-          <Icon name="arrowRight" size={14} />
-        </button>
+        {anchors.map(a => {
+          const active = a.index === activeIndex
+          const isHovered = hovered === a.index
+          return (
+            <Tooltip key={a.index} title={a.label} placement="left" mouseEnterDelay={0.2}>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={active}
+                aria-label={`跳转到第 ${a.index + 1} 轮:${a.label}`}
+                onClick={() => onSelect(a.index)}
+                onMouseEnter={() => setHovered(a.index)}
+                onMouseLeave={() => setHovered(prev => (prev === a.index ? null : prev))}
+                className="border-none bg-transparent p-0 cursor-pointer flex items-center justify-center flex-shrink-0"
+              >
+                <span
+                  className="block rounded-full transition-all duration-200"
+                  style={{
+                    /* 当前轮 22px;其他轮悬停时 11 → 16px(动态变长) */
+                    width: active ? (isHovered ? 26 : 22) : isHovered ? 16 : 11,
+                    height: 3,
+                    background: active
+                      ? '#fafafa'
+                      : isHovered
+                        ? 'rgba(255,255,255,0.55)'
+                        : 'rgba(255,255,255,0.22)',
+                    boxShadow: active
+                      ? '0 0 9px rgba(250,250,250,0.45)'
+                      : isHovered
+                        ? '0 0 7px rgba(255,255,255,0.28)'
+                        : 'none',
+                  }}
+                />
+              </button>
+            </Tooltip>
+          )
+        })}
       </div>
     </div>
   )

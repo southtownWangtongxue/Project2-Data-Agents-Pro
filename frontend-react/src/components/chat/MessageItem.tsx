@@ -27,21 +27,26 @@ import ErrorCard from './ErrorCard'
  * 只由该回复的**第一条** reasoning 渲染 DeepThink,其余返回 null 避免重复;
  * 分界:最近一条 user 消息之后。
  */
-function collectRounds(messages: Msg[], msg: Msg, turnIndex: number): string[] | null {
+/**
+ * 收集该 reasoning 消息所属「一次回复」的全部思考段落(多轮列表)。
+ * 只由该回复的**第一条** reasoning 渲染 DeepThink,其余返回 null 避免重复;
+ * 分界:最近一条 user 消息之后。
+ *
+ * 2026-10-19:多轮列表改为「连续渲染 + 锚点定位」,不再按轮次过滤,
+ * 因此思考聚合也不需要 turnIndex 过滤(同一条 user 之后的 reasoning 自然成组)。
+ */
+function collectRounds(messages: Msg[], msg: Msg): string[] | null {
   const idx = messages.findIndex(m => m.id === msg.id)
   if (idx < 0) return null
   let start = 0
   for (let i = idx; i >= 0; i--) {
     if (messages[i].role === 'user') { start = i + 1; break }
   }
-  /* 多轮切换:只聚合当前轮次的思考(旧数据无 turnIndex 则不限) */
-  const hasTurnInfo = messages.some(m => typeof m.turnIndex === 'number')
-  const inTurn = (m: Msg) => !hasTurnInfo || m.turnIndex === undefined || m.turnIndex === turnIndex
   const rounds: string[] = []
   let firstId: string | null = null
   for (let i = start; i < messages.length; i++) {
     const m = messages[i]
-    if (m.kind !== 'reasoning' || !inTurn(m)) continue
+    if (m.kind !== 'reasoning') continue
     if (!firstId) firstId = m.id
     if ((m.content || '').trim()) rounds.push(m.content || '')
   }
@@ -137,7 +142,7 @@ export default function MessageItem({ msg }: { msg: Msg }) {
       /* 思考模式开关(默认关):关闭时仅隐藏,消息仍在 store,切回可见 */
       if (!store.thinking) return null
       /* 2026-10-18:一次回复的全部思考段落聚合成一个「深度思考」多轮列表 */
-      const rounds = collectRounds(store.chat.messages, msg, store.currentTurnIndex)
+      const rounds = collectRounds(store.chat.messages, msg)
       if (!rounds || rounds.length === 0) return null
       return <DeepThink rounds={rounds} working={store.isGenerating} />
     }

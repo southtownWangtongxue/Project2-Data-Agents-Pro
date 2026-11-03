@@ -183,9 +183,23 @@ export interface IconProps {
   title?: string
 }
 
-export default function Icon({ name, size = 14, color, className, style, title }: IconProps) {
+/**
+ * 图标（语义名 → 官方图标）。
+ *
+ * 注意：需要把额外的 DOM 事件透传到外层 `<span>`，否则
+ * `<Tooltip><Icon /></Tooltip>` 收不到 mouseenter/pointerenter，
+ * 悬浮说明永远不出现（2026-10-20 实测）。
+ */
+export default function Icon({
+  name, size = 14, color, className, style, title, ...rest
+}: IconProps & React.HTMLAttributes<HTMLSpanElement>) {
   const Glyph = ICONS[name]
   const node = <Glyph className={className} style={{ fontSize: size, color, ...style }} />
-  if (!title) return node
-  return <span title={title} className="inline-flex items-center">{node}</span>
+  const hasExtra = Object.keys(rest).length > 0
+  if (!title && !hasExtra) return node
+  return (
+    <span title={title} className="inline-flex items-center" {...rest}>
+      {node}
+    </span>
+  )
 }

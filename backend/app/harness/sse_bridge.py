@@ -42,6 +42,9 @@ class HarnessEventBridge:
         self._emitted_call_ids: set[str] = set()
         # 本轮工具调用次数(读数条「N 轮 M 步」中的步数来源)
         self.tool_call_count: int = 0
+        # 工具名 → 入参摘要:供 tool_result 携带(事件溯源落库后,
+        # 历史会话的「思考链」折叠里也能显示工具传参,2026-10-19)
+        self._args_by_name: dict[str, str] = {}
 
     # ── 对外入口 ────────────────────────────────────────────
 
@@ -92,10 +95,13 @@ class HarnessEventBridge:
         if call_id:
             self._emitted_call_ids.add(call_id)
         self.tool_call_count += 1
+        args_text = _stringify_args(tc.get("args") or "")[:500]
+        if name and args_text:
+            self._args_by_name[str(name)] = args_text
         return {
             "type": "tool_call",
             "name": name,
-            "args": _stringify_args(tc.get("args") or "")[:500],
+            "args": args_text,
             "step_id": self.current_step_id,
         }
 
@@ -129,14 +135,20 @@ class HarnessEventBridge:
     def _on_todos(self, todos: list[dict]) -> list[dict]:
         self.todos = list(todos)
         self.current_step_id = _todo_step_id(self.todos)
+        # deepagents 0.7 / langchain 的 Todo 结构是 {content, status}，没有 id/title；
+        # 早期版本可能是 {id, title, status}。这里统一兼容，SSE 字段保持不变。
+        normalized = [
+            {
+                "id": str(t.get("id") or f"todo-{i}"),
+                "title": str(t.get("title") or t.get("content") or f"步骤 {i}"),
+                "status": str(t.get("status", "pending")),
+            }
+            for i, t in enumerate(self.todos, start=1)
+        ]
         return [{
             "type": "plan",
-            "steps": [str(t.get("title", "")) for t in self.todos],
-            "todos": [
-                {"id": str(t.get("id", "")), "title": str(t.get("title", "")),
-                 "status": str(t.get("status", "pending"))}
-                for t in self.todos
-            ],
+            "steps": [t["title"] for t in normalized],
+            "todos": normalized,
             "step_id": self.current_step_id,
         }]
 
@@ -149,6 +161,7 @@ class HarnessEventBridge:
             out.append({
                 "type": "tool_result",
                 "name": name,
+                "args": self._args_by_name.get(str(name), ""),
                 "status": "done",
                 "content": _compact_summary(name, content),
                 "step_id": self.current_step_id,

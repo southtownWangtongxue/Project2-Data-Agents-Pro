@@ -173,6 +173,7 @@ services:
       REDIS_URL: redis://redis:6379/0
       MILVUS_HOST: milvus
       MILVUS_PORT: 19530
+      KNOWLEDGE_WIKI_ROOT: /app/knowledge
     ports:
       - "80:80"
     volumes:

@@ -1,111 +1,62 @@
 /**
  * blocks.ts —— 渲染块编排(纯函数,可单测)
  *
- * 规则:
- * - user 消息 / 无 stepId 或无 Step 元数据的消息 → 平铺块(保持原序)
- * - 同一 stepId 的消息**全局聚合**为一个 StepChain 块——并行节点
- *   (analyst/reporter)消息交错到达也不拆成多个步骤头
- * - 步骤块按「步骤首次出现」的位置插入序列
+ * 2026-10-19 重构(参考 antdx x-markdown「chat enhancement」):
+ * **过程类消息统一聚合为一个 process 块** —— reasoning / thinking / tool /
+ * sql / result 全部进入同一个「思考链」折叠容器(ProcessPanel),工具调用的
+ * 入参、返回值、SQL 与结果表都在折叠内呈现,不再散落成独立气泡。
+ *
+ * 仍作为独立消息块保留的:
+ * - user 消息(右侧气泡)
+ * - text(最终回答,左边气泡 + Markdown)
+ * - chart(图表是交付物,应直接可见)
+ * - plan / clarification / approval / error / status(交互与控制面)
+ * - 其它未知类型(兜底平铺,不吞内容)
  */
-import type { Msg, Step } from './protocol'
+import type { Msg } from './protocol'
 
 export type Block =
   | { kind: 'msg'; key: string; role: 'user' | 'ai'; msg: Msg }
-  | { kind: 'step'; key: string; role: 'ai'; step: Step; messages: Msg[] }
+  | { kind: 'process'; key: string; role: 'ai'; messages: Msg[] }
 
-/** 合成步骤的参数摘要长度(与 reducer 里 toolMeta.args 的 300 一致量级) */
-const SYNTH_ARGS_MAX = 80
+/** 归入「思考链」折叠容器的过程类消息 */
+const PROCESS_KINDS = new Set<Msg['kind']>([
+  'reasoning',
+  'thinking',
+  'tool',
+  'sql',
+  'result',
+])
 
-/**
- * 工具序列兜底步骤链(b 方案)。
- *
- * 背景:模型不总是建 todo(实测 11 次采样 0 次),此时若只认 todo 骨架,
- * 有工具调用的运行也长不出步骤链——过程完全不可见。
- *
- * 三条硬约束(与产品决策一致,勿破坏):
- * 1. 真 plan 优先:仅当 steps 为空(即全程无 todo)才合成,绝不与 todo 骨架并存;
- * 2. 合成节点显式标注 synthesized,语义为「事后重建的已完成」,UI 可弱化样式
- *    区分"事后重建"与"模型自己规划"——前端可以组织事实,但不能制造事实;
- * 3. 入参可得时摘要带参数片段(如 run_sql: SELECT COUNT(*) ...),
- *    缺失时退化为纯工具名,不报错。
- */
-function synthStepsFromTools(messages: Msg[]): Step[] {
-  const tools = messages.filter(m => m.kind === 'tool' && m.toolName)
-  return tools.map((m, idx) => {
-    const name = m.toolName!
-    const rawArgs = m.toolMeta?.args
-    const args = (typeof rawArgs === 'string' ? rawArgs : rawArgs ? JSON.stringify(rawArgs) : '')
-      .replace(/\s+/g, ' ').trim()
-    const label = args
-      ? `${name}: ${args.length > SYNTH_ARGS_MAX ? args.slice(0, SYNTH_ARGS_MAX) + '…' : args}`
-      : name
-    return { id: idx + 1, agent: name, label, status: 'completed', synthesized: true }
-  })
+export function isProcessKind(kind: Msg['kind']): boolean {
+  return PROCESS_KINDS.has(kind)
 }
 
-export function buildBlocks(messages: Msg[], steps: Map<number, Step>): Block[] {
-  /* 兜底:全程无 todo 步骤时,用工具序列合成一条"事后重建"步骤链 */
-  const synthSteps = steps.size === 0 ? synthStepsFromTools(messages) : []
-  const synthByMsgId = new Map<string, number>()
-  if (synthSteps.length > 0) {
-    let i = 0
-    for (const m of messages) {
-      if (m.kind === 'tool' && m.toolName) synthByMsgId.set(m.id, ++i)
-    }
-  }
-
-  /* 第一遍:按 stepId 聚合(保序) */
-  const stepOrder: number[] = []
-  const stepMsgs = new Map<number, Msg[]>()
-  for (const m of messages) {
-    const sid = m.stepId || 0
-    const step = sid ? steps.get(sid) : undefined
-    if (!step) continue
-    if (!stepMsgs.has(sid)) {
-      stepMsgs.set(sid, [])
-      stepOrder.push(sid)
-    }
-    stepMsgs.get(sid)!.push(m)
-  }
-  if (synthSteps.length > 0) {
-    for (const s of synthSteps) stepMsgs.set(s.id, [])
-  }
-
-  /* 全部已知步骤按 id 排序(含尚无消息的 pending 步骤——todo 骨架需要它们可见) */
-  const allStepIds = [...steps.keys()].sort((a, b) => a - b)
-  const emitted = new Set<number>()
+/**
+ * 连续的过程类消息聚合成一个 process 块。
+ * 中间被正文/图表/卡片打断时另起一块(保证时间顺序与阅读顺滑)。
+ *
+ * 注:第二参数 steps 保留以兼容旧调用方,聚合规则不再依赖 todo 步骤骨架
+ * （步骤信息在 ProcessPanel 内由工具序列本身表达）。
+ */
+export function buildBlocks(messages: Msg[], _steps?: Map<number, unknown>): Block[] {
   const out: Block[] = []
-  const emitStep = (sid: number) => {
-    if (emitted.has(sid)) return
-    const step = steps.get(sid) ?? synthSteps.find(s => s.id === sid)
-    if (!step) return
-    emitted.add(sid)
-    out.push({ kind: 'step', key: `step-${sid}`, role: 'ai', step, messages: stepMsgs.get(sid) || [] })
+  let bucket: Msg[] = []
+
+  const flush = () => {
+    if (bucket.length === 0) return
+    out.push({ kind: 'process', key: `proc-${bucket[0].id}`, role: 'ai', messages: bucket })
+    bucket = []
   }
 
-  /* 第二遍:按原消息顺序输出;步骤首条消息处输出聚合块,其余同 step 消息跳过 */
   for (const m of messages) {
-    const sid = m.stepId || 0
-    const step = sid ? steps.get(sid) : undefined
-    /* 兜底链:工具消息归入它自己的合成步骤(而非平铺) */
-    const synthId = synthByMsgId.get(m.id)
-    if (synthId !== undefined) {
-      emitStep(synthId)
+    if (PROCESS_KINDS.has(m.kind)) {
+      bucket.push(m)
       continue
     }
-    if (m.role === 'user' || !step) {
-      out.push({ kind: 'msg', key: m.id, role: m.role === 'user' ? 'user' : 'ai', msg: m })
-      continue
-    }
-    /* 先补发更早且尚未出现的步骤(pending 空块),保持 todo 顺序 */
-    for (const id of allStepIds) {
-      if (id >= sid) break
-      emitStep(id)
-    }
-    if (emitted.has(sid)) continue
-    emitStep(sid)
+    flush()
+    out.push({ kind: 'msg', key: m.id, role: m.role === 'user' ? 'user' : 'ai', msg: m })
   }
-  /* 收尾:补发剩余没有任何消息的步骤(如全部 pending 的后续 todo) */
-  for (const id of allStepIds) emitStep(id)
+  flush()
   return out
 }

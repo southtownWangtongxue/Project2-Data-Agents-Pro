@@ -6,8 +6,8 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="License" />
-  <img src="https://img.shields.io/badge/Python-3.10+-3776AB.svg" alt="Python" />
-  <img src="https://img.shields.io/badge/React-19-61dafb.svg" alt="React" />
+  <img src="https://img.shields.io/badge/Python-3.12-3776AB.svg" alt="Python" />
+  <img src="https://img.shields.io/badge/React-18.3-61dafb.svg" alt="React" />
   <img src="https://img.shields.io/badge/FastAPI-async-009688.svg" alt="FastAPI" />
   <img src="https://img.shields.io/badge/LangGraph-1.x-ff6f61.svg" alt="LangGraph" />
   <img src="https://img.shields.io/badge/Ant%20Design%20X-2.9-7056f8.svg" alt="Ant Design X" />
@@ -39,10 +39,16 @@
 - 🗂️ **会话管理**：独立「选择对话」弹窗批量删除（分组 + 圆形复选 + 标题与时间），失败可见。
 - 🎨 **dsh 风格深色工作台**：单深色令牌体系（弱描边、无多余分隔线）、官方图标、
   MiSans + JetBrains Mono 自托管字体、React Bits 动效（扫光标题 / 聚光卡片 / 星轨描边）；
-  基于 **React 19 + Ant Design 6 + Ant Design X 2.9**（Bubble.List、Sender、Conversations、
+  基于 **React 18.3 + Ant Design 6 + Ant Design X 2.9**（Bubble.List、Sender、Conversations、
   Welcome、Prompts、ThoughtChain、x-markdown）构建，交互对齐官方独立式样板间。
 - 🔌 **动态模型路由与运行时参数**：provider 配置热加载，前端统一选择；
   每个模型可配上下文窗口（192K/300K/600K/1M）与思考强度（Low/High/Max）。
+- 📚 **可治理的知识库**：`personal / team / org` 知识空间 + `viewer/editor/publisher/owner`
+  RBAC；OpenWiki GitOps 生成 Wiki，按版本发布/回滚，回答带页面/章节引用。
+- 🧱 **SQL 资源护栏**：查询长度、60s 超时、200 行 / 1MB 输出上限；大结果集返回
+  `truncated=true`，避免拖垮进程/上下文。
+- 🧠 **可事件化压缩**：70% 裁剪工具结果、85% 摘要历史；`/compact` 手动压缩，
+  压缩过程通过 `context_compressed` 实时可见。
 - 🐳 **一键容器化**：Docker Compose 启动 Redis + Milvus + MySQL + 基础设施全套依赖。
 
 ## 🏗️ 系统架构
@@ -82,29 +88,55 @@
 
 此外，项目借鉴 **DeepSeek Harness** 的工程设计，落地了事件溯源（会话 append-only 事件日志 + 投影 + Fork）、分层提示词组装、能力接缝（search/storage 后端可替换）与类型化流式协议四项能力，均以 feature flag 门控灰度（详见 `docs/reference/harness-landing-gap-analysis.md`）。
 
+### 知识库与 ACL
+
+```text
+knowledge/<space_slug>/source/      人工维护：数据字典 / 指标口径 / SOP
+        │  OpenWiki（CI，Node 22）
+        ▼
+knowledge/<space_slug>/openwiki/     Markdown + .claims + manifest
+        │  publish-wiki（X-Publish-Token）
+        ▼
+kb_space / kb_document / kb_wiki_version
+        │
+        ▼
+kb_chunks（Milvus：space_id / doc_id / status / version）
+        │
+        ▼
+KnowledgePrincipal → 可访问空间过滤 → 引用回答
+```
+
+- `personal` 仅本人；`team` 按成员角色；`org` 全员只读；
+- `viewer < editor < publisher < owner`，平台管理员跨空间兜底；
+- 发布失败保留旧 `active_version`，回滚只切换版本指针；
+- 发布/回滚/成员/文档操作写 `kb_audit`。
+
 ## 🧩 技术栈
 
 | 层 | 技术 |
 |---|---|
-| 后端框架 | Python 3.10+ · FastAPI（异步 + SSE 流式） |
-| Agent 编排 | LangGraph 1.x（状态图 · Human-in-the-Loop） |
-| Agent 框架 | LangChain 1.x · deepAgents（`create_deep_agent`）· langchain-openai 1.2.x |
-| 前端 | React 19 · Vite · TypeScript · Ant Design 6 · Ant Design X 2.9（x-markdown）· zustand · ECharts |
+| 后端框架 | Python 3.12 · FastAPI（异步 + SSE 流式） |
+| Agent 编排 | LangGraph 1.2.x（状态图 · Human-in-the-Loop） |
+| Agent 框架 | LangChain 1.4.x · deepAgents 0.7.x（`create_deep_agent`）· langchain-openai 1.7.x |
+| 前端 | React 18.3 · Vite 5 · TypeScript · Ant Design 6 · Ant Design X 2.9（x-markdown）· zustand · ECharts |
 | 前端视觉 | 单深色令牌 · `@ant-design/icons` · MiSans VF（`misans`）· JetBrains Mono（`@fontsource`）· `motion`（React Bits 组件） |
 | ORM / 驱动 | SQLAlchemy（多方言：MySQL / PostgreSQL / SQL Server / Oracle） |
-| 向量库 | Milvus 2.x（RAG 知识库） |
+| 向量库 | Milvus 2.x（`kb_chunks`，space_id/version 标量过滤） |
+| Embedding | 阿里云 DashScope `qwen3.7-text-embedding-flash`（1024 维，批量 10 条） |
 | 缓存 / 状态 | Redis（Graph 中断状态快照，TTL 1h） |
 | LLM | OpenAI 兼容 provider（DashScope/Qwen、OpenRouter 等），配置热加载 |
-| 部署 | Docker / Docker Compose · Nginx · GitHub Actions（镜像发布） |
+| 知识编译 | OpenWiki 0.7.x（CI 离线生成，不进请求链路） |
+| 部署 | Docker / Docker Compose · Nginx · GitHub Actions（镜像 + 知识库发布） |
 | 文档 | VitePress |
 
 ## 🚀 快速开始
 
 ### 前置条件
 
-- Python 3.10+、Node.js 18+
+- Python 3.11+（当前验证 3.12）、Node.js 18+（OpenWiki 生成需要 Node.js 22.22）
 - Redis、MySQL、Milvus（可直接用 Docker Compose 启动）
-- 一个可用的 LLM provider（Qwen / GLM 等）API Key
+- 可用的 LLM provider（Qwen / GLM 等）API Key
+- Embedding：默认阿里云 DashScope `qwen3.7-text-embedding-flash`，需 `DASHSCOPE_API_KEY`
 
 ### 1. 克隆并启动基础设施
 
@@ -128,6 +160,24 @@ uv run uvicorn app.main:app --reload --port 8001
 > `8001`（可用 `BACKEND_PORT` 覆盖）。若你的 8000 空闲，改成 8000 并同步设置前端 `BACKEND_PORT=8000` 即可。
 
 后端启动后接口文档：`http://localhost:8001/docs`
+
+知识库相关配置（`.env`）：
+
+```ini
+DASHSCOPE_API_KEY=sk-xxx
+EMBEDDING_MODEL=qwen3.7-text-embedding-flash
+EMBEDDING_BASE_URL=https://dashscope.aliyuncs.com/compatible-mode/v1
+EMBEDDING_BATCH_SIZE=10
+
+KNOWLEDGE_COLLECTION_NAME=kb_chunks
+KNOWLEDGE_WIKI_ROOT=../knowledge
+# CI 专用，不要提交；生成方式：openssl rand -base64 32
+KNOWLEDGE_PUBLISH_TOKEN=replace-with-random-token
+```
+
+`EMBEDDING_API_KEY` 未单独配置时会自动复用 `DASHSCOPE_API_KEY`。知识库业务说明见
+[docs/advanced/rag-config.md](docs/advanced/rag-config.md) 与
+[docs/knowledge/openwiki.md](docs/knowledge/openwiki.md)。
 
 ### 3. 启动前端
 
@@ -210,6 +260,11 @@ docker compose up -d
 
 **配置持久化**：应用容器挂载 `agent_configs` / `agent_skills` / `agent_resources` / `agent_logs` 四个卷，MCP/LLM/Skill 配置 JSON 支持 watchdog 热更新（改文件即生效），首次启动自动初始化默认配置，容器重建不丢。
 
+**知识库产物**：镜像构建时会把 `knowledge/` 复制到 `/app/knowledge`，并通过
+`KNOWLEDGE_WIKI_ROOT=/app/knowledge` 读取。生产环境更新 Wiki 推荐走 CI 的
+`publish-wiki/archive`（上传 zip），不依赖容器文件系统；本地/手工发布也可直接改
+`knowledge/<space_slug>/openwiki/` 后调用 JSON 发布接口。
+
 完整部署说明见 [docs/guide/deployment.md](docs/guide/deployment.md)。
 
 ## 📁 项目结构
@@ -219,30 +274,35 @@ DataAgent-Pro/
 ├── backend/                  # FastAPI 后端
 │   ├── app/
 │   │   ├── harness/          # **主路径**：stream_harness / agent_factory / sse_bridge / sql_gate / tools
+│   │   ├── knowledge/        # 空间 ACL / 引用 / Wiki 发布 / 回滚
 │   │   ├── core/             # LLM 路由（含 reasoning 补丁）/ usage_metrics / event_sourcing / hitl / config
-│   │   ├── api/v1/           # chat（会话/归档/目标）、config_api（provider/运行时参数）、approve…
-│   │   ├── models/           # ChatSession（archived 等）/ ChatNode / SessionEvent
+│   │   ├── api/v1/           # chat、config_api、knowledge_api、approve、skills/plugins…
+│   │   ├── models/           # ChatSession / ChatNode / SessionEvent / KbSpace 等
+│   │   ├── rag/              # embeddings / retriever / wiki_ingest / citations
 │   │   ├── agents/           # legacy 13 节点专家（Misc/RAG/Schema/SQL Coder/Security/Analyst/Reporter）
 │   │   ├── graph/            # legacy LangGraph 状态图（tag legacy-graph-13node）
 │   │   ├── deepagent/        # 独立 DeepAgent 路径（mode=task）
-│   │   ├── db/ rag/ skills/ utils/
-│   │   └── tests/            # 22 个纯逻辑回归（usage 计量 / 事件投影）
+│   │   ├── db/ skills/ utils/
+│   │   └── tests/            # 当前 72 个回归测试
 │   └── configs/              # llm_providers.json 等（热加载）
-├── frontend-react/           # React 19 前端（当前维护版本）
+├── frontend-react/           # React 18.3 前端（当前维护版本）
 │   └── src/
-│       ├── pages/Chat.tsx         # 对话工作台（侧栏 / 轮次导航 + 消息区 / 输入区 + 读数条）
-│       ├── components/chat/       # DeepThink / StatPopovers / TurnNavigator / SessionPickerModal /
-│       │                          # ModelSelector / StepChain / 14 类消息卡片
-│       ├── components/bits/       # Icon（语义图标）/ Markdown（hljs + SQL 格式化）/ reactbits/（动效）
-│       ├── sdk/                   # protocol（SSE 类型）/ reducer（事件→消息）/ history（投影→消息）
-│       └── stores/                # zustand：chat（流/用量/轮次）/ auth / config / theme（恒 dark）
-├── frontend/                 # Vue 3 前端（已冻结，tag vue-legacy 归档，不再维护）
-├── docs/                     # VitePress 文档（开发计划、需求规格、配置体系）
-├── deploy/                   # 单体镜像配套：nginx.conf / supervisord.conf / entrypoint.sh
+│       ├── pages/Chat.tsx         # 对话工作台
+│       ├── pages/admin/           # 模型 / 技能 / 插件 / MCP / 知识库
+│       ├── components/chat/       # ProcessPanel / 消息卡片 / StatPopovers / TurnNavigator…
+│       ├── components/knowledge/  # 空间详情 / 文档 / 成员 / 版本 / 检索测试
+│       ├── components/bits/       # Icon / Markdown / reactbits
+│       ├── sdk/                   # protocol / reducer / history / blocks
+│       └── stores/                # zustand：chat / auth / config / admin / knowledge
+├── knowledge/                # 知识源 + OpenWiki 产物（<space_slug>/source + openwiki）
+├── frontend/                 # Vue 3 前端（已冻结，tag vue-legacy 归档）
+├── docs/                     # VitePress 文档 + HANDOVER + 知识库文档
+├── deploy/                   # nginx.conf / supervisord.conf / entrypoint.sh
 ├── init-scripts/             # 数据库初始化 SQL
-├── .github/workflows/        # GitHub Actions（单体镜像自动发布到 Docker Hub）
-├── Dockerfile                # 单体镜像（前端 dist + 后端 uv 依赖，多阶段构建）
-└── docker-compose.yml        # 单文件全量编排（基础设施 + 单体应用，IMAGE_TAG 参数化）
+├── scripts/                  # validate_openwiki.py 等
+├── .github/workflows/        # 镜像发布 + 知识库生成/发布
+├── Dockerfile                # 单体镜像（含 knowledge/ → /app/knowledge）
+└── docker-compose.yml        # 基础设施 + 单体应用，IMAGE_TAG 参数化
 ```
 
 ## 🔌 核心 API
@@ -258,12 +318,22 @@ DataAgent-Pro/
 | `PATCH` | `/api/v1/config/llm/{id}/runtime` | 模型运行时参数：上下文窗口 / 思考强度 |
 | `GET` | `/api/v1/datasource/list` | 列出可访问数据源 |
 | `POST` | `/api/v1/export/{csv,excel}` | 异步导出 Excel / CSV |
+| `GET` | `/api/v1/knowledge/spaces` | 当前用户可访问空间 |
+| `POST` | `/api/v1/knowledge/spaces` | 管理员创建 team/org 空间 |
+| `GET`/`POST` | `/api/v1/knowledge/spaces/{id}/documents` | 文档列表 / 上传 |
+| `POST` | `/api/v1/knowledge/spaces/{id}/publish-wiki` | 发布本地 Wiki 目录 |
+| `POST` | `/api/v1/knowledge/spaces/by-slug/{slug}/publish-wiki/archive` | CI 上传 zip 发布 |
+| `POST` | `/api/v1/knowledge/spaces/{id}/rollback` | 切换 `active_version` |
+| `POST` | `/api/v1/knowledge/search` | 按当前用户 ACL 检索 |
 
-SSE 事件类型（19 类，只增不改）：`thread_id` · `status` · `thinking` · `reasoning` · `token` · `tool_call` · `tool_result` · `sql` · `result` · `chart` · `plan` · `clarification` · `error` · `title` · `done` · `approval_required` · `quality_feedback` · `node_started` · **`usage`**。
+SSE 事件类型（20 类，只增不改）：`thread_id` · `status` · `thinking` · `reasoning` · `token` · `tool_call` · `tool_result` · `sql` · `result` · `chart` · `plan` · `clarification` · `error` · `title` · `done` · `approval_required` · `quality_feedback` · `node_started` · `usage` · **`context_compressed`**。
 
 > `usage` 为扁平结构：token 明细（input/output/cached/uncached/total/cache_hit_ratio）+ `context`
 > 三段估算（system_prompt/tool_defs/messages/window/used_pct）。窗口取当前 provider 的
-> `context_window`（模型菜单与配置中心可改，默认 192K），前端三弹窗与分母据此实时联动。
+> `context_window`（模型菜单与配置中心可改，默认 1M），前端三弹窗与分母据此实时联动。
+>
+> `context_compressed` 用于工具结果裁剪与历史摘要，`stage=trim_tools|summarize`；
+> `/compact` 手动压缩后仍以该事件反馈状态。
 
 ## 📚 文档
 
@@ -272,6 +342,8 @@ SSE 事件类型（19 类，只增不改）：`thread_id` · `status` · `thinki
 - **项目交接文档**（架构现状 / 踩坑 / 待办）：`docs/HANDOVER.md`
 - **Harness 架构落地差距分析**：`docs/reference/harness-landing-gap-analysis.md`
 - **智能体协作指南**（跨工具通用）：`AGENTS.md` · Claude 专属：`CLAUDE.md`
+- **知识库 GitOps / 权限**：`docs/knowledge/openwiki.md` · `docs/knowledge/permissions.md`
+- **RAG 配置**：`docs/advanced/rag-config.md`
 - 对话渲染层重构设计（归档）：`docs/archive/plans/2026-10-12-chat-antdx-refactor-design.md`
 - 对话界面对齐官方样板间规范：`docs/reference/chat-ui-playground-alignment.md`
 - 需求规格说明书、配置体系说明书：`docs/`
@@ -286,8 +358,8 @@ npm run docs:dev
 
 ## ✅ 质量验证
 
-- 前端 `tsc -b` 类型检查 + `vite build` 通过；`vitest` 7 项（历史投影映射 / 渲染块编排等）
-- 后端 `pytest tests/ -q` **22 passed**（usage 计量 / 事件投影）
+- 前端 `tsc -b` 类型检查 + `vite build` 通过；`vitest` **27 passed**
+- 后端 `pytest tests/ -q` **72 passed**（usage 计量 / 事件投影 / SQL 护栏 / 压缩 / 知识库 ACL / 归档安全）
 - **MCP 端到端为主门禁**（chrome-devtools 走真实页面 + 真实 HTTP/SSE/DB）：会话列表与切换、
   流式对话（含思考/工具/SQL/结果/图表）、三弹窗真实数据、多轮切换、选择对话删除、模型运行时参数
 - Windows 构建提示：`vite build` 需把 `TEMP/TMP` 指向仓库内目录（沙箱限制写系统临时目录）

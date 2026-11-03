@@ -42,6 +42,9 @@ body,
 #root {
   height: 100%;
   margin: 0;
+  /* 应用外壳:页面级不滚动,滚动只发生在对话列表等内部容器,
+     避免「整体界面滚动条 + 列表滚动条」冲突(2026-10-19 修复) */
+  overflow: hidden;
   background: var(--cockpit-900);
   color: var(--text-1);
   font-family: var(--font-sans);
@@ -134,6 +137,47 @@ body,
   animation: rise-in 0.35s ease-out both;
 }
 
+/* ========== 登录页(2026-10-20 重做) ==========
+   仅作用于 .login-page,避免影响其他页面的表单控件 */
+.login-page .ant-input-affix-wrapper,
+.login-page .ant-input {
+  background: rgba(255, 255, 255, 0.035);
+  border-color: var(--border);
+  border-radius: 10px;
+  transition: border-color 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
+}
+.login-page .ant-input-affix-wrapper:hover,
+.login-page .ant-input:hover {
+  border-color: var(--border-light, rgba(255, 255, 255, 0.16));
+  background: rgba(255, 255, 255, 0.05);
+}
+.login-page .ant-input-affix-wrapper-focused,
+.login-page .ant-input-affix-wrapper:focus-within,
+.login-page .ant-input:focus {
+  border-color: rgba(139, 111, 255, 0.55) !important;
+  background: rgba(139, 111, 255, 0.05);
+  box-shadow: 0 0 0 3px rgba(139, 111, 255, 0.12) !important;
+}
+/* 主按钮:悬停微抬升 + 光晕增强(hover 时覆盖 antd 默认色) */
+.login-page .login-submit:hover:not(:disabled) {
+  filter: brightness(1.07);
+  transform: translateY(-1px);
+  box-shadow: 0 12px 30px -8px rgba(112, 86, 248, 0.75) !important;
+}
+.login-page .login-submit:active:not(:disabled) {
+  transform: translateY(0);
+  filter: brightness(0.98);
+}
+/* 表单标签与错误文案节奏 */
+.login-page .ant-form-item-label > label {
+  height: auto;
+  margin-bottom: 4px;
+}
+.login-page .ant-form-item-explain-error {
+  font-size: 12px;
+  margin-top: 2px;
+}
+
 /* ========== Ant Design X 对齐官方独立式样板间 ========== */
 
 /* 流式气泡:底部 2px 品牌渐变线(官方 updating 态语言,改为品牌紫) */
@@ -174,6 +218,148 @@ body,
   background: var(--code-bg) !important;
   border: 1px solid var(--border);
   border-radius: 10px;
+}
+
+/* ========== x-markdown 正文排版(2026-10-19,对齐 Ant Design X Markdown) ==========
+   AI 消息正文统一节奏:段落/标题/列表/引用/链接/图片;
+   表格单独成组(去竖线、表头分层、横向滚动由 .md-table-wrap 承担)。 */
+.x-markdown {
+  color: var(--text-1);
+  font-size: 14px;
+  line-height: 1.75;
+  word-break: break-word;
+}
+.x-markdown > *:first-child {
+  margin-top: 0;
+}
+.x-markdown p {
+  margin: 0.45em 0;
+}
+.x-markdown h1,
+.x-markdown h2,
+.x-markdown h3,
+.x-markdown h4,
+.x-markdown h5,
+.x-markdown h6 {
+  margin: 1.05em 0 0.45em;
+  font-weight: 600;
+  line-height: 1.45;
+  color: var(--text-1);
+}
+.x-markdown h1 { font-size: 18px; }
+.x-markdown h2 { font-size: 16.5px; }
+.x-markdown h3 { font-size: 15.5px; }
+.x-markdown h4 { font-size: 14.5px; }
+.x-markdown h5,
+.x-markdown h6 { font-size: 14px; color: var(--text-2); }
+.x-markdown ul,
+.x-markdown ol {
+  margin: 0.45em 0;
+  padding-left: 1.35em;
+}
+.x-markdown li {
+  margin: 0.2em 0;
+}
+.x-markdown li::marker {
+  color: var(--text-3);
+}
+.x-markdown li > p {
+  margin: 0.15em 0;
+}
+.x-markdown strong {
+  font-weight: 600;
+  color: var(--text-1);
+}
+.x-markdown em {
+  color: var(--text-2);
+}
+.x-markdown a {
+  color: var(--brand-light);
+  text-decoration: none;
+  border-bottom: 1px solid rgba(139, 111, 255, 0.35);
+  transition: border-color 0.15s ease;
+}
+.x-markdown a:hover {
+  border-bottom-color: var(--brand-light);
+}
+.x-markdown blockquote {
+  margin: 0.7em 0;
+  padding: 0.5em 0.9em;
+  border-left: 2px solid rgba(139, 111, 255, 0.5);
+  border-radius: 0 6px 6px 0;
+  background: rgba(139, 111, 255, 0.06);
+  color: var(--text-2);
+}
+.x-markdown blockquote > *:first-child { margin-top: 0; }
+.x-markdown blockquote > *:last-child { margin-bottom: 0; }
+.x-markdown hr {
+  margin: 1.1em 0;
+  border: none;
+  border-top: 1px solid var(--border);
+}
+.x-markdown img {
+  max-width: 100%;
+  border-radius: 8px;
+}
+/* 行内代码(组件已带底色,这里只兜底未走组件的场景) */
+.x-markdown :not(pre) > code {
+  padding: 0.1em 0.38em;
+  border-radius: 5px;
+  background: var(--cockpit-700);
+  color: var(--brand-light);
+  font-size: 0.92em;
+}
+
+/* ── 表格:无竖线 + 表头分层 + 行 hover(参考 antdx x-markdown 表格示例) ──
+   注:x-markdown 自带规则 `.x-markdown:not(...):not(...) table:not(pre)`
+   (display:block / width:max-content)与 td/th 基础样式优先级很高,
+   这里用 !important 显式接管表格外观(仅作用于 .md-table-wrap 内)。 */
+.md-table-wrap table {
+  display: table !important;
+  width: 100% !important;
+  min-width: 100%;
+  margin: 0 !important;
+  border-collapse: separate !important;
+  border-spacing: 0;
+  overflow: visible !important;
+  font-size: 13px;
+  line-height: 1.6;
+}
+.md-table-wrap thead th,
+.md-table-wrap tbody td {
+  border: none !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06) !important;
+  padding: 8px 12px !important;
+}
+.md-table-wrap thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--cockpit-600) !important;
+  color: var(--text-2) !important;
+  font-size: 12.5px;
+  font-weight: 600;
+  text-align: left;
+  white-space: nowrap;
+  border-bottom: 1px solid var(--border-light) !important;
+}
+.md-table-wrap tbody td {
+  color: var(--text-1);
+  vertical-align: top;
+}
+.md-table-wrap tbody tr:last-child td {
+  border-bottom: none !important;
+}
+.md-table-wrap tbody tr:hover td {
+  background: rgba(255, 255, 255, 0.03);
+}
+/* 尊重 markdown 的列对齐语法(:---: / ---:) */
+.md-table-wrap th[align='center'],
+.md-table-wrap td[align='center'] { text-align: center; }
+.md-table-wrap th[align='right'],
+.md-table-wrap td[align='right'] {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
 }
 
 /* ========== React Bits 组件(阶段 B 视觉,源码移植自 reactbits.dev) ========== */
@@ -405,6 +591,34 @@ body,
 }
 @media (prefers-reduced-motion: reduce) {
   .star-border__ring { animation: none; }
+  .rise-in { animation: none; }
+}
+
+/* ========== 配置中心列表行(2026-10-20) ==========
+   AnimatedList 的选中态由组件内联样式驱动，这里只补「悬停提亮」的通用反馈：
+   行边框随 hover 由弱描边变为品牌紫半透明，避免整行高亮打断视觉。 */
+.config-row {
+  border-radius: 10px;
+  transition: background 0.16s ease, box-shadow 0.16s ease;
+}
+.config-row:hover {
+  background: rgba(255, 255, 255, 0.025);
+  box-shadow: inset 0 0 0 1px rgba(139, 111, 255, 0.22);
+}
+
+/* 配置中心其余页面（技能 / MCP / 审批）统一交互语言：
+   表格行 hover 品牌色微光 + 主按钮 hover 抬升，避免每页重复写动效 */
+.admin-surface .ant-table-row:hover > td {
+  background: rgba(139, 111, 255, 0.055) !important;
+}
+.admin-surface .ant-btn-primary {
+  box-shadow: 0 6px 18px -8px rgba(112, 86, 248, 0.65);
+  transition: transform 0.16s ease, box-shadow 0.16s ease, filter 0.16s ease;
+}
+.admin-surface .ant-btn-primary:not(:disabled):hover {
+  transform: translateY(-1px);
+  filter: brightness(1.06);
+  box-shadow: 0 10px 24px -8px rgba(112, 86, 248, 0.8);
 }
 
 /* ========== DeepThink(思考过程,reactbits micro/thought-line 等效) ========== */
@@ -504,6 +718,35 @@ body,
 .ant-conversations-item-active::before {
   height: 70%;
   opacity: 1;
+}
+
+/* ========== 模型参数侧悬浮 Popover(2026-10-19) ========== */
+.model-runtime-popover .ant-popover-inner {
+  background: var(--cockpit-700);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+}
+.model-runtime-popover .ant-popover-inner-content {
+  padding: 12px;
+  width: 300px;
+}
+
+/* ========== 轮次光条(TurnNavigator,2026-10-19) ==========
+   轮次多时自身可滚动:极细滚动条(不抢视觉) */
+.turn-rail {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.16) transparent;
+}
+.turn-rail::-webkit-scrollbar {
+  height: 2px;
+}
+.turn-rail::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.16);
+  border-radius: 2px;
+}
+.turn-rail::-webkit-scrollbar-track {
+  background: transparent;
 }
 
 /* ========== 可读性(2026-10-18 MiSans 接入同步调优)========== */

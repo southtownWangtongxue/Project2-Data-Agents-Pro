@@ -217,9 +217,17 @@ export function applyEvent(prev: ChatState, ev: SSEEvent): ChatState {
         .findIndex(m => m.kind === 'tool' && m.toolName === name && m.toolPhase === 'call')
       if (idx >= 0) {
         const realIdx = s.messages.length - 1 - idx
-        s.messages = s.messages.map((m, i) =>
-          i === realIdx ? { ...m, toolPhase: 'done' as const, toolMeta: meta, collapsed: true } : m,
-        )
+        s.messages = s.messages.map((m, i) => {
+          if (i !== realIdx) return m
+          /* 保留 tool_call 阶段的入参:旧实现直接覆盖 toolMeta,
+             导致完成后「工具传参」丢失,思考链里只剩工具名(2026-10-19 修) */
+          return {
+            ...m,
+            toolPhase: 'done' as const,
+            toolMeta: { ...(m.toolMeta || {}), ...meta },
+            collapsed: true,
+          }
+        })
       } else {
         s.messages.push({
           id: msgId(),

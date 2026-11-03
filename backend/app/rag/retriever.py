@@ -108,6 +108,99 @@ async def search_similar(
 # ── Collection 信息查询 ─────────────────────────────────────────────────
 
 
+def _quote(value: str) -> str:
+    return '"' + value.replace("\\", "\\\\").replace('"', '\\"') + '"'
+
+
+def _version_expr(versions: list[str]) -> str:
+    vals = [v for v in dict.fromkeys(versions) if v]
+    if not vals:
+        return "false"
+    return "(" + " or ".join(f"version == {_quote(v)}" for v in vals) + ")"
+
+
+async def search_space_v2(
+    query: str,
+    *,
+    space_id: str,
+    versions: list[str],
+    top_k: int = 5,
+    collection_name: str = "kb_chunks",
+) -> list[dict]:
+    """在 v2 collection 中按空间/版本检索；失败降级为空列表。"""
+    if not query or not query.strip() or not space_id:
+        return []
+    query_embeddings = await embed_texts([query])
+    if not query_embeddings:
+        return []
+    if not _MILVUS_AVAILABLE or not _ensure_milvus_connection():
+        return []
+
+    try:
+        if not utility.has_collection(collection_name):
+            return []
+        collection = Collection(collection_name)
+        collection.load()
+        expr = f"space_id == {_quote(space_id)} and status == \"published\" and {_version_expr(versions)}"
+        results = collection.search(
+            data=[query_embeddings[0]],
+            anns_field="vector",
+            param={"metric_type": "COSINE", "params": {"nprobe": 16}},
+            limit=max(1, top_k),
+            expr=expr,
+            output_fields=["content", "metadata", "space_id", "doc_id", "version"],
+        )
+        out: list[dict] = []
+        for hits in results:
+            for hit in hits:
+                out.append({
+                    "content": hit.entity.get("content", ""),
+                    "score": float(hit.distance),
+                    "metadata": hit.entity.get("metadata") or {},
+                    "space_id": hit.entity.get("space_id", space_id),
+                    "doc_id": hit.entity.get("doc_id", ""),
+                    "version": hit.entity.get("version", ""),
+                })
+        return out
+    except MilvusException as exc:
+        logger.warning("v2 检索失败 space=%s: %s", space_id, exc)
+        return []
+
+
+async def search_spaces(
+    query: str,
+    spaces: list[dict],
+    *,
+    top_k: int = 5,
+    collection_name: str = "kb_chunks",
+) -> list[dict]:
+    """按空间检索并合并。
+
+    spaces: [{id, name, active_version}]。上传文档固定使用 `uploads` 版本，
+    因此每个空间同时查 active_version 与 uploads。
+    """
+    if not spaces:
+        return []
+    per_space = max(top_k, 3)
+    merged: list[dict] = []
+    for space in spaces:
+        sid = str(space.get("id") or "")
+        versions = [str(space.get("active_version") or ""), "uploads"]
+        hits = await search_space_v2(
+            query,
+            space_id=sid,
+            versions=versions,
+            top_k=per_space,
+            collection_name=collection_name,
+        )
+        name = str(space.get("name") or "")
+        for hit in hits:
+            hit["space_name"] = name
+        merged.extend(hits)
+    merged.sort(key=lambda h: float(h.get("score") or 0), reverse=True)
+    return merged[: max(1, top_k)]
+
+
 async def get_collection_info(collection_name: str = "knowledge_base") -> dict:
     """
     获取指定 Milvus collection 的统计信息。

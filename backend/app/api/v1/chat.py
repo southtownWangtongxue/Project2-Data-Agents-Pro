@@ -108,8 +108,8 @@ class ChatRequest(BaseModel):
         pattern="^(data|report|doc|task)$",
     )
     web_search: bool = Field(
-        default=False,
-        description="是否启用联网搜索（百度搜索 API）",
+        default=True,
+        description="是否启用联网搜索（百度搜索 API）——2026-10-19 起默认开启",
     )
     model: str | None = Field(
         default=None,
@@ -119,6 +119,17 @@ class ChatRequest(BaseModel):
         default=True,
         description="思考模式开关（前端 Sender 开关，默认关由前端控制）：开启=模型可推理且展示思考内容；关闭=尽力禁用推理（enable_thinking=False）并默认隐藏思考展示",
     )
+
+    # ── 输入框结构化载荷（2026-10-19）─────────────────────────────
+    # 这四项由「引用 / 附件 / 词槽 / 功能应用」产生，后端把它们翻译成
+    # 上下文块（request_context）并注册相应工具（skills / mcp_servers）。
+    skills: list[str] = Field(default_factory=list, description="本轮显式启用的 Skill id")
+    mcp_servers: list[str] = Field(default_factory=list, description="本轮显式启用的 MCP server id")
+    agents: list[str] = Field(default_factory=list, description="本轮指定的插件子代理 id（@Agent）")
+    command: str | None = Field(default=None, description="斜杠命令 id（前端已展开模板）")
+    attachments: list[str] = Field(default_factory=list, description="附件 file_id 列表（含长文本附件）")
+    references: list[dict] = Field(default_factory=list, description="引用对象 [{type,id,label}]")
+    slots: dict = Field(default_factory=dict, description="模板词槽填充值 {key: value}")
 
 
 # ================================================================
@@ -234,22 +245,20 @@ async def _stream_tokens(text: str, delay: float = 0.0):
             await _asyncio.sleep(delay)
 
 
-def _usage_window() -> int:
+def _usage_window(provider_id: str | None = None) -> int:
     """上下文窗口大小（usage 事件中占比的分母）。
 
-    优先级:当前 provider.context_window（模型选择器/配置中心可配）>
-    settings.CONTEXT_WINDOW > 默认 192K。与三弹窗「上下文已用」联动。
+    统一走 `core.llm.resolve_context_window`:
+    显式 provider_id > 请求 provider > 配置中心默认 provider > settings > 192K。
+    历史会话属普通 GET 请求（无请求 provider），必须能回落到配置中心，
+    否则会恒用 192K（2026-10-19 实测缺陷）。
     """
     from app.core.usage_metrics import DEFAULT_CONTEXT_WINDOW
 
     try:
-        from app.core.llm import get_current_provider
+        from app.core.llm import resolve_context_window
 
-        provider = get_current_provider() or {}
-        value = int(provider.get("context_window") or 0)
-        if value > 0:
-            return value
-        return int(getattr(settings, "CONTEXT_WINDOW", 0) or DEFAULT_CONTEXT_WINDOW)
+        return resolve_context_window(provider_id)
     except Exception:  # noqa: BLE001 —— 统计失败不应影响主流程
         return DEFAULT_CONTEXT_WINDOW
 
@@ -1468,12 +1477,52 @@ async def chat_completions(body: ChatRequest, user: dict = Depends(get_current_u
             and not _loop_req.is_deepagent:
         from app.harness.stream_harness import stream_chat_harness
 
+        # 个人启停裁剪：本轮显式选择 ∩ 个人启用（管理员全局禁用已在 capabilities 侧过滤）
+        try:
+            from app.core.preferences import effective_ids, load_prefs
+
+            _prefs = await load_prefs(user_name)
+            if body.skills:
+                _allow = effective_ids(set(body.skills), _prefs)
+                _dropped = [s for s in body.skills if s not in _allow]
+                if _dropped:
+                    logger.info("[chat] 个人已停用的技能被忽略: %s", _dropped)
+                body.skills = [s for s in body.skills if s in _allow]
+            if body.agents:
+                _allow = effective_ids(set(body.agents), _prefs)
+                body.agents = [a for a in body.agents if a in _allow]
+        except Exception as _pref_exc:  # noqa: BLE001 —— 偏好异常不阻断对话
+            logger.warning("[chat] 个人偏好读取失败(忽略): %s", _pref_exc)
+
+        # 输入框结构化载荷 → 上下文块（引用/附件/词槽/能力说明）
+        _input_ctx = ""
+        try:
+            from app.core.request_context import build_request_context
+
+            _input_ctx = build_request_context(
+                references=body.references,
+                attachments=body.attachments,
+                slots=body.slots,
+                skills=body.skills,
+                mcp_servers=body.mcp_servers,
+                agents=body.agents,
+                command=body.command,
+            )
+        except Exception as _ctx_exc:  # noqa: BLE001 —— 装配失败不阻断对话
+            logger.warning("[chat] 输入载荷装配失败(忽略): %s", _ctx_exc)
+        _harness_runtime_context = "\n\n".join(
+            b for b in (_runtime_context, _input_ctx) if b
+        )
+
         if _harness_mode == "on":
             return StreamingResponse(
                 _wrap_cancellable(
                     stream_chat_harness(question, user_name, history_msgs, body.thread_id,
-                                        body.model, body.mode, body.web_search, _runtime_context,
-                                        body.thinking)
+                                        body.model, body.mode, body.web_search,
+                                        _harness_runtime_context,
+                                        body.thinking,
+                                        body.skills, body.mcp_servers, body.agents,
+                                        body.command, user.get("user_type", "01"))
                 ),
                 media_type="text/event-stream",
                 headers={
@@ -2183,6 +2232,7 @@ async def archive_session(
 @router.get("/sessions/{thread_id}", summary="恢复历史会话消息")
 async def get_session_messages(
     thread_id: str,
+    model: str | None = None,
     user: dict = Depends(get_current_user),
 ):
     """
@@ -2273,7 +2323,9 @@ async def get_session_messages(
                         system_prompt=sys_text,
                         tool_defs=tool_text,
                         messages=messages_text(derived),
-                        window=_usage_window(),
+                        # 分母跟随「模型列表当前选中模型」的上下文窗口配置
+                        # （前端 loadSession 传 ?model=<provider_id>）
+                        window=_usage_window(model),
                     )
                     estimated_in = ctx.get("system_prompt", 0) + ctx.get("tool_defs", 0) + ctx.get("messages", 0)
                     usage_payload = {

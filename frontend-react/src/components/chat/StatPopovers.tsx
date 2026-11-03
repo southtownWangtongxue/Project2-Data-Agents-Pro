@@ -159,6 +159,13 @@ export function SessionStatsPopover() {
 export function TokenUsagePopover() {
   const usage = useChatStore(s => s.usage)
   const u = usage
+  /* 后端/网关可能只给 cached_tokens 而 ratio 为 0；以 cached/input 兜底。
+     ratio > 0 时以服务端值为准（避免四舍五入差异）。 */
+  const cacheRatio = u && u.inputTokens > 0
+    ? (u.cacheHitRatio > 0
+        ? u.cacheHitRatio
+        : (u.cachedTokens > 0 ? Math.min(1, u.cachedTokens / u.inputTokens) : 0))
+    : 0
 
   return (
     <Popover
@@ -167,15 +174,15 @@ export function TokenUsagePopover() {
       mouseEnterDelay={0.15}
       styles={POPOVER_STYLES}
       content={
-        <PopoverCard icon={<Icon name="coins" size={16} />} title="Token 用量"
+        <PopoverCard icon={<Icon name="coins" size={16} />} title="Token 用量（本轮）"
           summary={u ? formatTokens(u.totalTokens) : '0'}>
           {u ? (
             <>
-              <StatRow k="缓存命中" v={formatRatio(u.cacheHitRatio)} />
+              <StatRow k="缓存命中" v={formatRatio(cacheRatio)} />
               <StatRow k="未缓存输入" v={`${formatTokens(u.uncachedInputTokens)} tok`} />
               <StatRow k="缓存读取" v={`${formatTokens(u.cachedTokens)} tok`} />
               <StatRow k="输出" v={`${formatTokens(u.outputTokens)} tok`} />
-              <MiniBar pct={u.cacheHitRatio * 100} color="var(--success)" />
+              <MiniBar pct={cacheRatio * 100} color="var(--success)" />
               {u.estimated && <div className="text-[12px] text-[var(--text-3)] mt-1">上下文构成为服务端估算值</div>}
             </>
           ) : (
@@ -190,10 +197,10 @@ export function TokenUsagePopover() {
         </PopoverCard>
       }
     >
-      <button type="button" className="stat-trigger" title="Token 用量">
+      <button type="button" className="stat-trigger" title="Token 用量（本轮请求）">
         <Icon name="coins" size={13} />
         <span>{u ? `${formatTokens(u.totalTokens)} tok` : 'Token 用量'}</span>
-        {u && <span className="stat-trigger-dim">· 缓存命中 {formatRatio(u.cacheHitRatio)}</span>}
+        {u && <span className="stat-trigger-dim">· 本轮缓存命中 {formatRatio(cacheRatio)}</span>}
       </button>
     </Popover>
   )
@@ -207,7 +214,8 @@ export function ContextUsagePopover() {
      即使当前无对话数据也应立刻反映到「/ xxxK」——优先 usage 里的
      provider 窗口,其次 store 的实时窗口(两者任一变化都刷新) */
   const liveWindow = useChatStore(s => s.contextUsage.window)
-  const windowSize = ctx?.window || liveWindow || 192_000
+  const compression = useChatStore(s => s.compression)
+  const windowSize = ctx?.window || liveWindow || 1_000_000
   const used = ctx ? ctx.systemPrompt + ctx.toolDefs + ctx.messages : 0
   const pct = ctx
     ? (ctx.usedPct || Math.min(100, Math.round((used / Math.max(1, windowSize)) * 100)))
@@ -233,6 +241,15 @@ export function ContextUsagePopover() {
               <div className="text-[12px] text-[var(--text-3)] mt-1">
                 已用 {pct}% · 服务端估算
               </div>
+              {compression && (
+                <div className="text-[12px] mt-1.5 flex items-center gap-1" style={{ color: 'var(--brand-light)' }}>
+                  <Icon name="stack" size={11} />
+                  {compression.stage === 'summarize' ? '已摘要历史' : '已裁剪工具结果'}
+                  <span className="text-[var(--text-3)]">
+                    （{formatTokens(compression.beforeTokens)} → {formatTokens(compression.afterTokens)}）
+                  </span>
+                </div>
+              )}
             </>
           ) : (
             <>

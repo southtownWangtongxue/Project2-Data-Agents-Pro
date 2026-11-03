@@ -342,11 +342,16 @@ def _project(evt: SessionEvent) -> dict | None:
         # 工具调用链过程态事件投影为工具卡片，保证切换会话后工具输出可见
         name = ""
         result = evt.content or ""
+        args = ""
         if payload:
             name = payload.get("name", "") or payload.get("tool_name", "") or ""
             # 优先取 payload 中的结构化结果（status/content/result）
             result = payload.get("result") or payload.get("content") or result
+            # 入参：历史会话的「思考链」折叠里要能显示工具传参（2026-10-19）
+            args = str(payload.get("args") or "")
         tool_meta: dict = {}
+        if args:
+            tool_meta["args"] = args[:500]
         if result:
             tool_meta["result"] = str(result)[:500]
         return {

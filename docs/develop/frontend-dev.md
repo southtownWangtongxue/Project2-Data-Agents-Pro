@@ -1,8 +1,13 @@
 # 前端二次开发指南
 
+> **2026-11-03 现状**：当前维护版本为 `frontend-react/`（React 18.3 + Vite 5 +
+> Ant Design X 2.9），主消息区已改为 `ProcessPanel` 时间线；知识库管理页为
+> `/admin/knowledge`。本文下方涉及 `DataAgentProvider.ts` / `StepChain` 的内容属于
+> 历史实现，阅读时以 `frontend-react/src` 实际代码和 [架构设计](../guide/architecture.md) 为准。
+
 本文档面向前端开发者，说明 `frontend-react/` 的架构、关键组件、SSE 事件管线与消息渲染约定。
 
-> **最后更新**: 2026-10-13 — 前端切换为 React 19 + Ant Design X 2.9，Vue 版本冻结归档于 `frontend/`（tag `vue-legacy`）。
+> **最后更新**: 2026-11-03 — 当前 React 18.3 + Vite 5 + Ant Design X 2.9；Vue 版本冻结归档于 `frontend/`（tag `vue-legacy`）。
 
 ---
 

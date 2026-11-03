@@ -334,6 +334,16 @@ L4 与 Phase 3 绑定，剩下真正可做的只有 L3（需先接入）与 L5�
 - **`vite build` 在 Windows 可能因沙箱限制写系统 %TEMP% 被拒**:构建前把 `$env:TEMP/$env:TMP` 指到 `frontend-react/.esbuild-tmp`。
 - **vite deps 缓存删不掉**:`node_modules/.vite` 触发批量删除保护 → 用 `Rename-Item` 移走再启动。
 - **DashScope 免费额度**:2026-10-18 实测 `qwen3.7-flash` 返回 `403 Free quota exhausted`,对话不可用;需充值或在配置中心启用其他 provider（`nemotron` 需 OpenRouter key）。**这是账号问题,非代码问题**。
+- **TLS 证书链导致 `Connection error.`（2026-10-19 修复）**:上游 dashscope 证书链为
+  `*.aliyuncs.com → GlobalSign GCC R46 OV TLS CA 2025 → GlobalSign Root R46（交叉签名 R3）`;
+  **certifi 的 cacert.pem 无法构建该链**（`CERTIFICATE_VERIFY_FAILED: unable to get local
+  issuer certificate`）,而 Windows 系统证书库 / OpenSSL 直连均验证通过。
+  openai SDK 把 httpx 的 ConnectError 包装成 `Connection error.`,表现为启动预热失败 + 前端
+  「模型服务暂时繁忙，正在重试（1/3…3/3）」后 `执行异常: Connection error.`。
+  **修法**：`app/main.py` 最早期执行 `truststore.inject_into_ssl()`（依赖已入 `pyproject.toml`
+  与 `uv.lock`）,让 ssl 默认上下文改用**操作系统证书库**,httpx/openai/requests 一并生效;
+  未安装时静默降级。诊断口径：`verify=False` 与系统库均 200、certifi 失败 → 即为本问题。
+  **注意**：该注入在模块加载期执行，改完必须让后端重启（reloader 会处理）才生效。
 - 端口约定:后端 `8001`（本机 8000 被系统占用）,前端 `5173`;本轮结束时两个服务已停止。
 
 ### 8.7 待办（按优先级）
@@ -342,3 +352,428 @@ L4 与 Phase 3 绑定，剩下真正可做的只有 L3（需先接入）与 L5�
 2. **思考强度上游支持确认**:`reasoning_effort` 已按 `extra_body` 下发,但 DashScope 兼容模式是否接受需额度恢复后验证;不支持时应保持空值。
 3. L3（分层提示词接入 Harness）/ L5（能力接缝）仍为「按需提案」,见 §5.6。
 4. HITL 多进程约束未变（§5.4 的 ⚠️）,扩容前必须改 Redis pub/sub 或粘性会话。
+
+---
+
+## 9. 2026-10-19 增量:结构化输入 + Skill/MCP 接入 Harness
+
+### 9.1 配置中心 → 能力目录（单一数据源）
+
+- 新增 `GET /api/v1/config/capabilities?mode=`：聚合 Skill / MCP / 输入模板 / 引用源，
+  配置中心（写侧）与输入框「功能应用」「@ 选择器」（读侧）共用。
+- Skill 归一化：配置 id 与代码注册名互通（`external-api` → `external_api`），
+  返回 `runnable` 标记（无工具的 Skill 只能注入 SOP 提示）。
+- 新增 `configs/input_templates.json`（带词槽的输入模板；示例文件随仓库播种）。
+
+### 9.2 Skill / MCP 真正进入主路径
+
+- `agent_factory.set_capabilities(skills, mcp_servers)`（ContextVar）→ 进 Agent 装配 spec 与指纹；
+  `_capability_tools()` 注册 runnable Skill 函数 + `mcp_client.get_mcp_tools(only=...)`；
+  Skill 说明追加进 system prompt；MCP 工具沿用 `mcp_{server}_{tool}` 命名空间。
+- 请求新增字段：`skills / mcp_servers / attachments / references / slots`。
+- `core/request_context.py` 把引用 / 附件 / 词槽 / 能力说明装配成一段 system 上下文
+  （表引用附带"先 get_table_schema"提示，附件注入预览）。
+
+### 9.3 输入框五项能力
+
+| 能力 | 实现 |
+|---|---|
+| 词槽 | 功能应用 → 模板 → 填槽 → `{{key}}` 替换写入输入框；槽值随 `slots` 提交 |
+| 附件 | `POST /api/v1/files`（≤20MB、扩展名白名单、文本类抽取 1500 字预览） |
+| 长文本转附件 | 粘贴 >2000 字 → `POST /api/v1/files/longtext` → 仅保留胶囊 |
+| 上下文引用 | `references:[{type,id,label}]`；胶囊可单个移除 |
+| @ 命令 | 输入 `@` 弹统一选择器（引用类型 / 技能 / MCP）；选中后插入胶囊并清理裸命令 |
+
+### 9.4 渲染
+
+- 过程类消息（reasoning/thinking/tool/sql/result）聚合为单个 `process` 块，
+  由 `ProcessPanel` 折叠展示：思考段落、工具入参与返回、SQL 块、结果表；
+  正文/图表/审批仍独立可见（`sdk/blocks.ts` + 4 条单测）。
+- 工具入参持久化：`sse_bridge` 按工具名缓存 args → `tool_result` 携带 →
+  `_es_payload` 落库 → `tool_chain` 投影回 `toolMeta.args`（历史会话也能看到传参）。
+
+### 9.5 未验证项（额度耗尽）
+
+- 真实对话中的 Skill 工具调用链、MCP 工具握手与调用：**需要额度恢复后手动验证**。
+  当前已验证：能力目录接口、附件上传、请求装配、Agent 工具集构建、payload 字段完整。
+
+---
+---
+
+## 10. 2026-10-20 增量：配置中心 React Bits · 模型配置极简化 · 上下文两级压缩
+
+### 10.1 React Bits（经 shadcn registry）
+
+- 项目已有 `frontend-react/components.json`，其中 `registries.react-bits = https://reactbits.dev/r/{name}.json`；
+  条目命名带变体后缀（`-TS-TW` 为 TypeScript + Tailwind 版本）。shadcn MCP 的工作目录是仓库根，
+  读不到 `frontend-react/components.json`（返回空 registry），因此改为**直接按 registry JSON 取源**。
+- 已落地：`vendor/reactbits/AnimatedList.tsx`（移除 `@hugeicons` 依赖，改外部传入 icon）、
+  `vendor/reactbits/GlareHover.tsx`、`bits/reactbits/LineSidebar.tsx`（按本项目导航结构改写的
+  line-sidebar：左侧指示条 + 鼠标接近度 + 激活常亮）。
+- 应用：配置中心侧栏导航（LineSidebar）、模型列表（AnimatedList stagger）、
+  「添加模型」按钮（GlareHover 扫光）、路由切换淡入（`.rise-in`）、
+  其余页面统一表格行 hover 微光与主按钮抬升（`.admin-surface`）。
+- 性能：全部 CSS/transform 动效，单页动效实例有限；`prefers-reduced-motion` 下关闭。
+
+### 10.2 模型配置极简化（WorkBuddy 式）
+
+- 去掉：显示名称、模型标识、top_p、推理输出、上下文窗口可编辑。
+- 保留：温度、最大输出；「模型最大上下文」**只读展示**（模型能力上限，非请求参数）。
+- 高级配置：工具调用 / 图片输入 / 思考模式 / 自定义协议，每项带 hover 说明。
+- 供应商预设（`configs/llm_vendors.json`，随启动播种）：自定义、腾讯云 TokenHub（新加坡）、
+  智谱、Kimi 中国版、MiniMax 中国版、深度求索；选中后自动带出接口地址、协议、模型建议与能力默认值。
+- 新增接口：
+  - `GET /api/v1/config/llm/vendors` —— 预设清单
+  - `POST /api/v1/config/llm/test` —— 保存前连通性探测（先 `/models`，404/405 回退 1-token 对话），
+    返回可执行结论（鉴权/地址/模型/超时），不落库、不记录明文 key
+- `LLMProvider` 新增 `vendor / protocol(openai|raw) / max_context_window`；
+  `context_window` 语义 = 聊天侧实际使用窗口，保存与 runtime PATCH 都会 clamp 到上限；
+  `id/name` 未提供时后端按模型名自动生成（界面不再展示）。
+
+### 10.3 「深度思考显示不支持」修复
+
+- 单一事实来源：`thinking_mode`（`capabilities.thinking` 仅旧配置只读兼容）；后端
+  `_thinking_capable` 与前端 `sdk/provider.ts::deriveThinkingCapable` 同一判定——
+  **显式 false 才禁用，缺省视为支持**，不再误判。
+- 刷新时机：对话页挂载、窗口重新可见（visibilitychange/focus）、打开模型菜单前、
+  配置保存后都会重新拉取 provider 并重算能力与窗口。
+
+### 10.4 上下文两级压缩
+
+- 纯函数：`app/harness/context_budget.py`（估算、阈值、工具结果裁剪、历史摘要）。
+- 中间件：`app/harness/middleware/context_compression.py`
+  - 70%：裁剪较早工具结果（保留最近 6 条原文，其余保留 240 字预览）；
+  - 85%：把较早对话摘要成一条 system 消息（保留最近 6 条原文）；
+  - 摘要失败降级为确定性占位摘要，绝不阻断对话。
+- 阈值基于**聊天侧实际窗口**（`resolve_context_window`），并进入 Agent 装配指纹；
+- 新 SSE 事件 `context_compressed`（`stage / before_tokens / after_tokens / max_tokens`）：
+  前端显示 5s 轻提示，读数条「上下文已用」弹窗展示最近一次压缩状态。
+
+### 10.5 验证与限制
+
+- 本轮机禁：前端 `tsc` + `vite build` + vitest **24 passed**（新增 provider 派生 6 例）；
+  后端 pytest **26 passed**（新增 context_budget 4 例）。
+- 浏览器实测需启动服务（本轮未擅自启动）；「测试连接」依赖真实上游 key，需人工验证。
+---
+
+## 11. 2026-10-22 增量：配置中心全站重做 · Skill 体系 · Agent 插件 · 默认 1M
+
+### 11.1 默认上下文 1M
+
+- 后端 `DEFAULT_CONTEXT_WINDOW` / provider 默认 / 厂商兜底 / Agent 兜底统一 1,000,000。
+- 前端兜底、`stores/chat` 初始窗口、模型选择器预设（256K / 512K / 1M / 2M）同步。
+- **只改默认与兜底**：显式配置的较小窗口（如 DeepSeek 128K）保持原值；压缩阈值随窗口自适应。
+
+### 11.2 配置中心重做
+
+- 分组侧栏：概览 / 能力（模型·技能·插件）/ 集成（MCP）/ 策略（审批）。
+- 新增概览页 `pages/admin/Overview.tsx`：四类能力计数、运行状态、快捷入口。
+- 统一卡片列表 `components/admin/CardList.tsx`（全量渲染 + CSS stagger），
+  **修复**「模型只显示一条」——原因是 React Bits `AnimatedList` 在 `maxHeight="none"` 下容器高度塌陷。
+- 非管理员进入显示只读提示条；安装/删除按钮仅管理员可见。
+
+### 11.3 Skill 体系
+
+- 新增 `core/skills_registry.py`：三源合并（configs / 磁盘 `app/skills/skills` / `catalog` / 插件内 skills），
+  按 `disk > config > catalog` 去重，5s mtime 缓存，附带 health（缺 SKILL.md / 空描述）。
+  **修复**：磁盘上的 `wechat-notify` 等 SKILL.md 之前完全不可见（旧实现只读 configs/skills.json）。
+- 新增 `core/skill_import.py`：在线新建、zip（路径穿越/符号链接/大小校验）、Git 浅克隆、彻底删除。
+- 新增 `core/skill_sources.py` + `configs/skill_sources.json`：自定义社区源（索引 JSON），
+  后端代理拉取并做 SSRF 防护（仅 http(s)、拒绝内网/回环、响应体上限）。
+- 新增接口：`POST /config/skills`、`/skills/import/{zip,git}`、`DELETE /skills/{id}`、
+  `GET/POST/DELETE /config/skill-sources`、`/skill-sources/{id}/{index,install}`。
+
+### 11.4 Agent 插件（Claude Code 风格）
+
+- `core/plugins.py`：`plugin.json`（兼容 `.claude-plugin/plugin.json`）+ `skills/` + `agents/` + `commands/` + `hooks/`。
+- 安装：zip / Git；启停与 hook 开关持久化在 `configs/plugins.json`（hook 默认关闭）。
+- 运行时：`agents/*.md` → deepagents `SubAgent`（`create_deep_agent(subagents=...)`），
+  本轮 `@Agent` 指定时在 SOP 中要求优先 `task` 委派；`commands/*.md` → `/` 面板；
+  插件内 skills 以 `plugin:skill` 命名空间并入技能目录。
+- hooks：`chat_start/chat_end` 等事件，子进程 5s 超时、输出截断、写日志；失败不阻断对话。
+- 新增接口：`GET /config/plugins`、`POST /config/plugins/install/{zip,git}`、
+  `PATCH/DELETE /config/plugins/{id}`、`GET /config/commands`。
+
+### 11.5 个人级启停
+
+- 新表 `user_capability_prefs`（user_name, kind, item_id, enabled），启动自动建表。
+- `GET/PUT /config/preferences`（登录用户）；管理员写接口继续 `require_admin`。
+- 生效链路：全局启用 ∩ 个人启用 ∩ 本轮显式选择；聊天入口按偏好裁剪 `skills/agents`。
+
+### 11.6 输入框
+
+- `@` 菜单新增 Agent 分组；新增 `/` 命令面板（内置 + 插件命令），选中后展开模板。
+- `ChatRequest` 新增 `agents[]` / `command`；`request_context` 追加「指定子代理」「斜杠命令」块。
+
+### 11.7 验证
+
+- 前端：`tsc` 零错误 · `vite build` 9.4s · vitest **27 passed**。
+- 后端：pytest **36 passed**（新增技能三源/导入安全/插件清单 7 例）。
+- 后端新增路由需重启进程后生效（本轮未擅自重启）。
+### 11.8 修复：深度思考被误判为「不支持」（2026-10-24）
+
+- 根因一：本地记住的模型已被**停用/删除**（如 agnes），`loadProviders` 只做展示回落，
+  `chat.model` 仍是旧 id → 能力从「已停用模型」派生 → 显示不支持。
+  现在加载后**自动切到默认/首个启用模型并写回 store**。
+- 根因二：`Chat.tsx` 在 `loadProviders().then()` 里用了闭包里的旧 `store.model`，
+  把刚算对的能力又覆盖回 false；改为读取 `useChatStore.getState().model`。
+- `syncThinkingMode` 只在**启用中的模型**里匹配，找不到时用默认模型派生。
+- 自定义供应商预设 `default_capabilities.thinking` 改为 `true`（缺省不误判）；
+  若确实不支持，可在配置中心手动关闭，tooltip 会提示具体模型名与开关位置。
+
+---
+
+## 12. 2026-10-31 增量：deepagents 0.7.32 升级 · todos 恢复 · 压缩重构
+
+### 12.1 版本矩阵
+
+- `deepagents 0.5.4 → 0.7.32`
+- `langchain 1.2.15 → 1.4.7`（截至当日 PyPI 最新稳定版；**不存在 1.7 的 langchain**，
+  1.7.3 是 `langchain-core`）
+- `langchain-core 1.3.2 → 1.7.3`
+- `langgraph 1.1.10 → 1.2.19`
+- `langgraph-checkpoint 4.0.3 → 4.3.1`
+- `langgraph-checkpoint-redis 0.4.1 → 0.5.2`
+- `langchain-openai 1.2.1 → 1.7.3`、`openai 2.33 → 3.42`
+- `langsmith 0.7.38 → 0.14.16`
+
+### 12.2 0.7 破坏面的处理
+
+- **todos 改为 opt-in**：`agent_factory` 显式加入
+  `TodoListMiddleware()`（import 自 `langchain.agents.middleware`），
+  `plan` / `step_id` 依赖的 `todos` channel 恢复。
+- **Todo 字段**：0.7 为 `{content, status}`，没有 `id/title`；
+  `sse_bridge._on_todos()` 改为 `content → title`、索引兜底 `id`，SSE 字段不变。
+- **delete 工具**：0.7 默认新增递归删除；通过同名替换
+  `FilesystemMiddleware(tools=["ls","read_file","write_file","edit_file","glob","grep"])`
+  对模型隐藏 `delete`。
+- **默认 base prompt 为空**：主 Agent 始终传自定义 `SYSTEM_PROMPT`，不受影响；
+  插件子代理 prompt 为空的风险保留，后续在插件安装侧校验。
+- **backend 工厂移除**：本项目未使用 `backend=` / `FilesystemBackend` / `StoreBackend`，无改动。
+- **输出格式变化**：本项目未解析 `ls` / `read_file` 原始输出，无改动。
+
+### 12.3 压缩重构（修复既有缺陷）
+
+- 原实现两个问题：
+  1. 裁剪时新建 `ToolMessage` 未复用原 `id`，append-only reducer 下会**追加**而非替换；
+  2. 摘要返回 `[SystemMessage, *tail]` 没有 `RemoveMessage`，旧消息不会被删除，
+     且每轮可能重复摘要、持续膨胀。
+- 现改为**单一职责**：`ContextBudgetMiddleware` 只在 70% 时裁剪较早工具结果，
+  **复用原消息 id**；历史摘要交给 deepagents 0.7 内置的 non-mutating
+  `SummarizationMiddleware`（0.85 fraction / keep 0.10，淘汰历史落盘），避免双重压缩。
+- 同时把聊天侧实际窗口写入 `model.profile.max_input_tokens`：内置摘要按
+  0.85 × 窗口计算（1M → 850K）；否则无 profile 的 OpenAI 兼容模型会退化为
+  固定 170K，导致 1M 窗口被过早压缩。
+- `context_compressed` 事件保留 `stage=trim_tools`；不再产生 `summarize` 阶段。
+
+### 12.4 验证
+
+- 后端 `pytest`：**44 passed**（新增 todos 映射、trim 同 id、delete 排除、摘要窗口对齐等 8 例）。
+- 前端：`tsc` 零错误 · `vitest 27 passed` · `vite build` 通过。
+- 运行时（8001，真实模型）：
+  - 多步任务 SSE 出现 `plan`，steps 非空、`step_id` 随 `in_progress` 变化；
+  - `tool_call` / `sql` / `result` / `usage` / `done` 正常；
+  - Redis checkpointer 正常写入；
+  - 修复 `thinking=false` 时网关 400：`reasoning_effort` 同步置为 `none`。
+
+### 12.5 技能目录清理
+
+- `npx skills add` 曾用 `--agent '*'` 写入 `.agents` / `.claude` / `.zcode` / `.codebuddy`；
+  现仅保留 **`.codebuddy/skills`（22 个）**，其余客户端目录与 `skills-lock.json` 已移除。
+
+### 12.6 旧线程
+
+- 跨 0.6 的 `DeltaChannel`：旧 thread 一旦被 0.7 写入，官方不支持回滚到 0.5.4。
+  当前为测试数据，未做迁移；正式环境升级前仍需备份或使用新 thread。
+
+---
+
+## 13. 2026-11-02 增量：SQL 资源护栏 · 可事件化摘要 · /compact
+
+### 13.1 SQL 资源护栏
+
+- `data_tools.run_sql` 新增：
+  - 空 SQL / 超过 `MAX_QUERY_CHARS = 200_000` 直接拒绝；
+  - `asyncio.wait_for(..., timeout=60)` 硬超时；
+  - 最多返回 200 行，输出 JSON 超过 1MB 时逐行回退并标 `truncated=true`。
+- `sql_coder.execute_sql(..., max_rows=None)`：默认保持 legacy 全量行为；
+  harness 传入 `MAX_ROWS + 1` 时改用 `fetchmany`，避免超大结果集一次性入内存；
+  PostgreSQL 尽力设置 `SET LOCAL statement_timeout = 60000`。
+- 失败结构保持 `success/sql/row_count/returned_rows/truncated/columns/rows/duration_ms/error`
+  不变；`row_count` 为本次实际观察到的行数（行数截断时最多 201）。
+
+### 13.2 可事件化摘要
+
+- 新增 `EventedSummarizationMiddleware`（`harness/middleware/context_compression.py`）：
+  - 继承 deepagents `SummarizationMiddleware`，`name="SummarizationMiddleware"` 原位替换内置；
+  - 摘要模型打 `nostream` / `langsmith:hidden` 标签，内部输出不进入用户流；
+  - `started / completed / failed` 通过 `report_budget_event` 上报，
+    对应 SSE `context_compressed`，`stage=summarize`，带 `before_tokens/after_tokens/file_path`；
+  - 自动摘要仍按模型 profile 的 0.85 fraction / keep 0.10。
+- `/compact`：
+  - `list_commands()` 增加内置 `/compact`，前端 `/` 面板自动出现；
+  - `stream_harness` 收到 `command=compact` 时设置 ContextVar；
+  - 手动压缩保留最近 6 条消息（不受 1M 窗口的 10% keep 影响），完成后 `jump_to=end`，
+    不调用主模型、不产生 assistant 文本，正常下发 `done`；
+  - 流结束前补发尚未 drain 的 `context_compressed`，保证 jump 路径也能收到事件。
+
+### 13.3 验证
+
+- 后端 `pytest`：**56 passed**（新增 SQL 护栏 6 例、摘要事件/手动跳转 6 例）。
+- 前端：`tsc` 零错误 · `vitest 27 passed` · `vite build` 通过。
+- 运行时 `/compact`（真实模型，16 条历史消息）实测：
+  - `context_compressed`：`started`（8618 → 8618）、`completed`（8618 → 699）；
+  - `file_path=/conversation_history/session_*.md`；
+  - 无 `token` 事件、无 `error`，`usage` 与 `done` 正常。
+- SQL 正常路径字段不变；超长/超时/行截断/字节截断单测全部通过。
+
+---
+
+## 14. 2026-11-02 增量：输入区读数条与缓存口径
+
+### 14.1 模型选择器
+
+- 触发器不再拼 `· 思考`，只显示模型名；模型行内的「思考」徽标同步移除。
+- 思考能力由「深度思考」开关表达；对应配置项保持不变。
+
+### 14.2 新会话读数条
+
+- `StatBar` 仅在 `chat.messages.length > 0` 时渲染；新会话/清空会话时三项统计整体隐藏。
+- 有对话内容后恢复显示；三弹窗内容与交互不变。
+
+### 14.3 缓存命中口径
+
+- `UsageMeter` 增加多源字段兜底：
+  - `usage_metadata.input_token_details.cache_read/cached_tokens`
+  - `response_metadata.token_usage.prompt_tokens_details.cached_tokens`
+  - DeepSeek `prompt_cache_hit_tokens`
+  - 无 `usage_metadata` 时回退 `token_usage.prompt_tokens/completion_tokens`
+- legacy 回调同时兼容 `prompt_tokens_details` 与 `prompt_token_details`。
+- 前端读数条文案改为「本轮缓存命中」；若服务端 ratio 为 0 但 `cached_tokens > 0`，
+  用 `cached / input` 兜底。历史会话的 usage 仍是服务端估算（cached=0），
+  与当轮真实缓存命中不是同一口径。
+
+### 14.4 验证
+
+- 浏览器实测：新会话 `messages=0` 时不显示读数条；模拟一条消息后显示；
+  清空新会话后再次隐藏；模型触发器显示 `qwen3.8-flash`（无 `· 思考`）。
+- 前端单测 27 passed、tsc 零错误、vite build 通过。
+- 后端 pytest **58 passed**（新增缓存字段兜底 2 例）。
+
+---
+
+## 15. 2026-11-02 增量：Knowledge Space + RBAC + GitOps 知识库
+
+### 15.1 数据模型与权限
+
+- 新增表：`kb_space`、`kb_space_member`、`kb_document`、`kb_wiki_version`、`kb_audit`；
+- 空间：`personal / team / org`；角色：`viewer < editor < publisher < owner`；
+- `personal` 启动时自动创建；旧 `kb_<user>` 通过
+  `backend/scripts/migrate_kb_v2.py` 迁移；
+- `app/knowledge/access.py` 实时解析用户可访问空间；平台管理员跨空间；
+- 无身份（legacy/系统）只允许 org，避免绕过个人/团队权限；
+- 聊天请求通过 `KnowledgePrincipal` 注入当前用户，工具不再查询全局
+  `knowledge_base`。
+
+### 15.2 Milvus v2
+
+- 新 collection `kb_chunks`（`KNOWLEDGE_COLLECTION_NAME`）：
+  `id/content/vector/metadata/space_id/doc_id/status/version`；
+- Wiki 按 Markdown heading 切 section，保留代码块，解析
+  `openwiki/.claims/*.json`；
+- 查询按 `space_id + status=published + active_version/uploads` 过滤；
+- 每个空间单独检索后合并，避免多空间版本表达式复杂化；
+- embedding 模型变化必须重建 collection。
+
+### 15.3 GitOps 发布
+
+- 目录：`KNOWLEDGE_WIKI_ROOT/<space_slug>`；
+- `POST /knowledge/spaces/{id}/publish-wiki`：building → 解析/embedding →
+  `active_version` 切换；失败只标记 failed，旧版本保留；
+- 回滚只切换 `active_version`，不重新 embedding；
+- CI 使用 `X-Publish-Token`（`KNOWLEDGE_PUBLISH_TOKEN`），权限仍按 space role；
+- 发布、失败、回滚、成员和文档操作写 `kb_audit`。
+
+### 15.4 API / UI
+
+- `/api/v1/knowledge/spaces`、members、documents、publish-wiki、rollback、
+  versions、audit、status、search；
+- 旧 `/knowledge/upload|list|search/legacy` 映射到 personal/ACL 检索；
+- `/admin/knowledge`：空间列表、概览、文档、成员、版本、审计、检索测试；
+- 角色感知：viewer 只读、editor 上传、publisher 发布/回滚、owner 管成员。
+
+### 15.5 Embedding 配置（2026-11-02）
+
+- 默认模型：`qwen3.7-text-embedding-flash`（DashScope OpenAI 兼容接口，1024 维）；
+- 默认 base URL：`https://dashscope.aliyuncs.com/compatible-mode/v1`；
+- `EMBEDDING_API_KEY` 未显式配置时，自动复用 `.env` 的 `DASHSCOPE_API_KEY`；
+- 可用 `EMBEDDING_MODEL / EMBEDDING_BASE_URL / EMBEDDING_API_KEY` 覆盖；
+- 单请求按 `EMBEDDING_BATCH_SIZE=10` 分批，避免 DashScope 批量上限；
+- 真实调用验证：2 条文本 → 1024 维向量；12 条文本分 2 批正常返回。
+
+### 15.6 验证
+
+- 后端 pytest：**67 passed**（新增 embedding 配置 2 例）；
+- 前端 tsc 零错误、vitest 27 passed、vite build 通过（12:24 产物）；
+- 运行时（8002，真实 MySQL/Milvus + 真实 DashScope embedding）：
+  - 管理员可看到 personal/team；
+  - alice 只看到 personal + 加入的 team + org；
+  - viewer 上传返回 403；
+  - 创建 org 后 alice 以 viewer 可见；
+  - `publish-wiki` 真实发布 `data-platform`：1 页 / 3 chunk / 1024 维；
+  - 检索“活跃客户定义”返回 3 条 Wiki hit，最高分 0.823，
+    `citation=wiki:concepts/metrics.md#活跃客户`；
+  - `retrieve_knowledge_hits` 通过 ACL 返回带 citation 的结构化证据。
+
+---
+
+## 16. 2026-11-02 增量：知识库生产化（真实内容 · GitOps CI · 发布 token）
+
+### 16.1 目录与内容
+
+```text
+knowledge/
+  README.md
+  data-platform/
+    source/     # 人工维护：data-dictionary / metrics / sop / architecture
+    openwiki/   # OpenWiki 产物：index + concepts/*.md + .claims + manifest
+```
+
+- 内容基于真实 `business_db` 表结构（da_sys_user / chat_sessions / chat_nodes /
+  session_events / kb_* / approval_records / user_capability_prefs）；
+- 指标口径全部带可执行 SQL 与口径说明；
+- Claims 共 11 条，证据统一使用 `repo://`；
+- `KNOWLEDGE_WIKI_ROOT`：本地 `../knowledge`，容器 `/app/knowledge`；
+  Dockerfile 已 `COPY knowledge/ /app/knowledge`，compose 已覆盖环境变量。
+
+### 16.2 CI（GitOps）
+
+- `.github/workflows/knowledge-openwiki-generate.yml`
+  - 手动/每周一：在隔离 Git 仓库中运行 `openwiki code --update --print --language zh-CN`，
+    校验后自动开 PR（`knowledge/openwiki-data-platform`）；
+- `.github/workflows/knowledge-wiki-publish.yml`
+  - PR：校验已提交产物；push `data_agent_pro`：打包 zip 调发布接口；
+- `scripts/validate_openwiki.py`：frontmatter / Claims / manifest / 疑似密钥校验，
+  仅用标准库，CI 零额外依赖。
+
+### 16.3 发布 token 与归档接口
+
+- 本地 `.env` 已生成 43 位随机 `KNOWLEDGE_PUBLISH_TOKEN`（`.env` 已被 gitignore）；
+- 新增 `POST /knowledge/spaces/by-slug/{slug}/publish-wiki/archive`（multipart）：
+  CI 直接上传 zip，不依赖共享文件系统；
+- 安全限制：30MB 归档、2000 文件、解压后 100MB、拒绝路径穿越；
+- CI 需要的仓库配置：
+  - Secret：`KNOWLEDGE_PUBLISH_TOKEN`、`DASHSCOPE_API_KEY`
+  - Variable：`KNOWLEDGE_API_URL`、（可选）`OPENWIKI_MODEL_ID`
+- 管理员 JWT 不再是 CI 的发布凭据。
+
+### 16.4 验证
+
+- 真实发布（service token + 归档接口）：`20261102-prod-2`，5 页 / 40 chunk，
+  HTTP 200，`active_version` 已切换，旧版本标记 `superseded`；
+- 检索验证（真实 embedding）：
+  - “会话数口径是什么” → `wiki:concepts/metrics.md#.../会话数`（0.645）
+  - “知识库发布流程有哪些步骤” → `wiki:concepts/sop.md#.../知识库发布`（0.629）
+  - “kb_space 表有哪些字段” → `wiki:concepts/data-dictionary.md#.../kb_space`（0.636）
+- 后端 pytest：**72 passed**（新增归档安全 5 例）；
+- 8001/8002 两个实例均已加载新路由与新索引。

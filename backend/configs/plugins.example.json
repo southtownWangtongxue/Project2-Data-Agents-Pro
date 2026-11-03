@@ -1,0 +1,4 @@
+{
+  "_comment": "插件启停状态。安装目录：backend/app/plugins/<plugin-id>/；hooks_enabled 默认 false，仅管理员可开。",
+  "plugins": []
+}

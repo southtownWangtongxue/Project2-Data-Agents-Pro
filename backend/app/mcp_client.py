@@ -198,9 +198,13 @@ def _get_server(command: str, args: list[str]) -> McpStdioServer:
     return server
 
 
-def get_mcp_tools() -> list[Any]:
+def get_mcp_tools(only: set[str] | None = None) -> list[Any]:
     """
     扫描配置中心启用的 MCP server，拉取工具清单并包装为 DeepAgent 工具。
+
+    参数:
+        only: 只加载这些 server id（输入框「功能应用」显式选择时使用）；
+              None = 加载全部 enabled 的 server（legacy deepagent 行为）
 
     同步阻塞（内部 subprocess + 线程），调用方应放线程池：
         mcp_tools = await asyncio.to_thread(get_mcp_tools)
@@ -211,7 +215,10 @@ def get_mcp_tools() -> list[Any]:
     from app.core.config_manager import get_config_manager
 
     tools: list[Any] = []
-    servers = [s for s in get_config_manager().mcp_servers if s.get("enabled")]
+    servers = [
+        s for s in get_config_manager().mcp_servers
+        if s.get("enabled") and (only is None or str(s.get("id")) in only)
+    ]
     for srv in servers:
         sid = str(srv.get("id") or "").strip()
         command = str(srv.get("command") or "").strip()

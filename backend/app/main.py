@@ -1,6 +1,20 @@
 """
 FastAPI 应用入口
 """
+# ⚠️ 必须早于任何网络库（httpx/openai）的导入执行：
+# 使用「操作系统证书库」替换 certifi 作为 TLS 信任源。
+# 背景（2026-10-19 排查）：上游 dashscope 证书链切换到
+# `GlobalSign GCC R46 OV TLS CA 2025 → Root R46`，certifi 的 cacert.pem
+# 无法构建信任链，导致 httpx/openai 全部抛 `Connection error.`
+# （浏览器与系统证书库正常）。truststore 让 ssl 默认上下文改用系统库，
+# httpx / openai / requests 一并生效；注入失败时保持原行为（不影响启动）。
+try:
+    import truststore
+
+    truststore.inject_into_ssl()
+except Exception:  # noqa: BLE001 —— 未安装或平台不支持时静默降级
+    pass
+
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI

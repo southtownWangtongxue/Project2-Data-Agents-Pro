@@ -86,6 +86,10 @@ COPY backend/configs/ /app/configs.default/
 COPY backend/app/skills/skills/ /app/skills.default/
 COPY backend/resources/ /app/resources.default/
 
+# OpenWiki GitOps 产物（按空间目录；也可由 CI 通过 publish-wiki/archive 上传）
+COPY knowledge/ /app/knowledge/
+ENV KNOWLEDGE_WIKI_ROOT=/app/knowledge
+
 # 前端 dist → nginx
 COPY --from=frontend-build /build/dist /usr/share/nginx/html
 

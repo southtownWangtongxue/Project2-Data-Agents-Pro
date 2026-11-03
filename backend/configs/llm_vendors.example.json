@@ -1,0 +1,111 @@
+{
+  "_comment": "供应商预设（仅 OpenAI 兼容协议）。api_base 以厂商控制台为准；模型名为上游真实 model id。",
+  "vendors": [
+    {
+      "id": "custom",
+      "name": "自定义",
+      "api_base": "",
+      "protocol": "openai",
+      "default_models": [],
+      "default_capabilities": {
+        "tools": true,
+        "image_input": false,
+        "thinking": true
+      },
+      "default_max_context": 1000000,
+      "supports_model_discovery": true,
+      "note": "任意 OpenAI 兼容端点；填写到 /v1 层级，路径由服务自动补全"
+    },
+    {
+      "id": "tencent-tokenhub-sg",
+      "name": "腾讯云 TokenHub（新加坡）",
+      "api_base": "https://api.lkeap.cloud.tencent.com/v1",
+      "protocol": "openai",
+      "default_models": [],
+      "default_capabilities": {
+        "tools": true,
+        "image_input": false,
+        "thinking": false
+      },
+      "default_max_context": 128000,
+      "supports_model_discovery": true,
+      "note": "以腾讯云控制台实际接入点为准；新加坡区域可能使用独立域名"
+    },
+    {
+      "id": "zhipu",
+      "name": "智谱开放平台",
+      "api_base": "https://open.bigmodel.cn/api/paas/v4",
+      "protocol": "openai",
+      "default_models": [
+        "GLM-5.3",
+        "GLM-5.2",
+        "GLM-5",
+        "GLM-4.7",
+        "GLM-4.6V"
+      ],
+      "default_capabilities": {
+        "tools": true,
+        "image_input": true,
+        "thinking": true
+      },
+      "default_max_context": 200000,
+      "supports_model_discovery": false,
+      "note": ""
+    },
+    {
+      "id": "kimi",
+      "name": "Kimi 中国版",
+      "api_base": "https://api.moonshot.cn/v1",
+      "protocol": "openai",
+      "default_models": [
+        "kimi-k2-turbo-preview",
+        "moonshot-v1-128k",
+        "moonshot-v1-32k"
+      ],
+      "default_capabilities": {
+        "tools": true,
+        "image_input": false,
+        "thinking": false
+      },
+      "default_max_context": 128000,
+      "supports_model_discovery": true,
+      "note": ""
+    },
+    {
+      "id": "minimax",
+      "name": "MiniMax 中国版",
+      "api_base": "https://api.minimax.chat/v1",
+      "protocol": "openai",
+      "default_models": [
+        "MiniMax-M2",
+        "abab6.5s-chat"
+      ],
+      "default_capabilities": {
+        "tools": true,
+        "image_input": false,
+        "thinking": false
+      },
+      "default_max_context": 200000,
+      "supports_model_discovery": true,
+      "note": ""
+    },
+    {
+      "id": "deepseek",
+      "name": "深度求索",
+      "api_base": "https://api.deepseek.com/v1",
+      "protocol": "openai",
+      "default_models": [
+        "deepseek-chat",
+        "deepseek-reasoner"
+      ],
+      "default_capabilities": {
+        "tools": true,
+        "image_input": false,
+        "thinking": true
+      },
+      "default_max_context": 128000,
+      "supports_model_discovery": true,
+      "note": "deepseek-reasoner 支持推理输出（reasoning_content）"
+    }
+  ]
+}

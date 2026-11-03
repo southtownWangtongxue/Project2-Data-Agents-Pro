@@ -17,25 +17,45 @@ from app.utils.log_utils import log
 
 # ── 百度联网搜索 ──────────────────────────────────────────────
 
-_BAIDU_SEARCH_URL = os.getenv(
-    "BAIDU_WEB_SEARCH_URL",
-    "https://qianfan.baidubce.com/v2/ai_search/web_search",
-)
-_BAIDU_API_KEY = os.getenv("BAIDU_API_KEY", "")
+_DEFAULT_SEARCH_URL = "https://qianfan.baidubce.com/v2/ai_search/web_search"
+
+
+def _baidu_config() -> tuple[str, str]:
+    """调用时解析百度搜索配置 → (url, api_key)。
+
+    ⚠️ 不能在模块导入期用 os.getenv 读取:项目没有 load_dotenv(),
+    pydantic Settings 只把 .env 灌进 Settings 实例、不写入 os.environ,
+    导入期读到的 key 恒为空 → 每次搜索都是 401(2026-10-19 实测根因)。
+    因此优先读 settings(自动加载 .env),再回退 os.environ(容器/CI 注入)。
+    """
+    url, key = "", ""
+    try:
+        from app.core.config import settings
+
+        url = (getattr(settings, "BAIDU_WEB_SEARCH_URL", "") or "").strip()
+        key = (getattr(settings, "BAIDU_API_KEY", "") or "").strip()
+    except Exception:  # noqa: BLE001 —— 配置模块异常不阻断工具
+        pass
+    url = url or os.getenv("BAIDU_WEB_SEARCH_URL", "") or _DEFAULT_SEARCH_URL
+    key = key or os.getenv("BAIDU_API_KEY", "")
+    return url, key
 
 
 def _do_baidu_search(keyword: str) -> str:
     """同步执行百度搜索（在线程池中运行）。"""
+    url, api_key = _baidu_config()
+    if not api_key:
+        return "联网搜索未配置（缺少 BAIDU_API_KEY），请管理员在 .env 中配置后重启后端。"
     json_data = {
         "messages": [{"content": keyword, "role": "user"}],
         "search_source": "baidu_search_v2",
         "resource_type_filter": [{"type": "web", "top_k": 3}],
     }
     response = httpx.post(
-        _BAIDU_SEARCH_URL,
+        url,
         json=json_data,
         headers={
-            "Authorization": f"Bearer {_BAIDU_API_KEY}",
+            "Authorization": f"Bearer {api_key}",
             "Content-Type": "application/json",
         },
         timeout=15.0,

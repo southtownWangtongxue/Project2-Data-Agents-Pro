@@ -4,6 +4,7 @@
 import pathlib
 from pathlib import Path
 
+from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 PROJECT_PATH = pathlib.Path(__file__).parent.parent.parent.parent
 
@@ -22,13 +23,33 @@ class Settings(BaseSettings):
     MILVUS_HOST: str = "localhost"
     MILVUS_PORT: int = 19530
     MILVUS_COLLECTION_NAME: str = "knowledge_base"
+    # 知识库 v2：按空间/版本过滤的 chunk collection
+    KNOWLEDGE_COLLECTION_NAME: str = "kb_chunks"
+    # OpenWiki GitOps 产物根目录（只允许发布该目录下的 space_slug）
+    # 本地 backend/ 下运行时指向项目根 knowledge/；容器内由 env 覆盖为 /app/knowledge
+    KNOWLEDGE_WIKI_ROOT: str = "../knowledge"
+    # CI 发布 API 的 service token；为空时仅允许管理员 JWT
+    KNOWLEDGE_PUBLISH_TOKEN: str = ""
+
+    # ── 联网搜索（百度千帆 AI 搜索）──────────────────
+    # 必须在 Settings 中声明:extra="ignore" 会丢弃未声明字段,而项目没有
+    # load_dotenv,os.getenv 读不到 .env —— 否则 web_search_tool 拿到空 key
+    # 直接 401(2026-10-19 实测根因)。
+    BAIDU_API_KEY: str = ""
+    BAIDU_WEB_SEARCH_URL: str = "https://qianfan.baidubce.com/v2/ai_search/web_search"
 
     # ── Embedding 模型（远程 OpenAI 兼容接口）───────────
-    # 使用任意 OpenAI 兼容的 embeddings 服务（如智谱 embedding-3、DashScope text-embedding-v3 等）。
+    # 默认使用阿里云 DashScope 的 qwen3.7-text-embedding-flash（1024 维）。
     # 通过 EMBEDDING_BASE_URL + EMBEDDING_API_KEY 认证，模型维度由服务端决定。
-    EMBEDDING_MODEL: str = "embedding-3"
+    # EMBEDDING_API_KEY 未显式配置时，自动复用 DASHSCOPE_API_KEY，避免在 .env
+    # 中重复保存同一把密钥。
+    EMBEDDING_MODEL: str = "qwen3.7-text-embedding-flash"
     EMBEDDING_API_KEY: str = ""
-    EMBEDDING_BASE_URL: str = ""
+    EMBEDDING_BASE_URL: str = "https://dashscope.aliyuncs.com/compatible-mode/v1"
+    # DashScope embedding 单请求文本数有上限，默认 10 条/批
+    EMBEDDING_BATCH_SIZE: int = 10
+    # 用于 embedding 复用；config_manager 的 provider 也读取该变量。
+    DASHSCOPE_API_KEY: str = ""
 
     # ── 数据库类型选择 ─────────────────────────────
     DB_TYPE: str = "mysql"  # mysql 或 postgresql
@@ -137,6 +158,13 @@ class Settings(BaseSettings):
         env_file_encoding="utf-8",
         extra="ignore",            # 忽略 .env 中未定义的字段
     )
+
+    @model_validator(mode="after")
+    def _default_embedding_key(self):
+        """未单独配置 EMBEDDING_API_KEY 时复用 DashScope 的同一把 key。"""
+        if not self.EMBEDDING_API_KEY and self.DASHSCOPE_API_KEY:
+            self.EMBEDDING_API_KEY = self.DASHSCOPE_API_KEY
+        return self
 
 
 # 全局单例配置实例

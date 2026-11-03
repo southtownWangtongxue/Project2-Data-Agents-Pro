@@ -92,18 +92,46 @@ def get_thinking_mode() -> bool:
 def _thinking_capable(provider: dict | None) -> bool:
     """provider/模型是否可经 enable_thinking 控制思考。
 
-    判定：provider 显式声明 thinking_mode / capabilities.thinking，
-    或模型名为 Qwen 家族（DashScope OpenAI 兼容模式文档参数）。
-    其余（GLM/OpenRouter 等）不注入，避免未知参数导致网关 400。
+    **单一事实来源 = thinking_mode**（2026-10-20 统一）：
+    - 显式 `thinking_mode=True/False` → 直接采信（配置中心的「思考模式」开关）
+    - 旧配置只有 `capabilities.thinking` → 只读兼容
+    - 两者都没有 → 模型名兜底（Qwen 家族支持 enable_thinking）
+    这样不会因为旧字段缺省把模型误判成「不支持深度思考」。
     """
     if provider:
-        if provider.get("thinking_mode"):
-            return True
+        if "thinking_mode" in provider and provider.get("thinking_mode") is not None:
+            return bool(provider.get("thinking_mode"))
         caps = provider.get("capabilities") or {}
         if isinstance(caps, dict) and caps.get("thinking"):
             return True
     model = (get_model_name(provider) or "").lower()
     return "qwen" in model
+
+
+def normalize_api_base(api_base: str, protocol: str = "openai") -> str:
+    """规整接口根地址（供应商预设 / 自定义协议共用）。
+
+    - 去掉尾部 `/`；
+    - `protocol="raw"` 时允许直接粘贴完整 `.../chat/completions`
+      （SDK 会再拼一次路径，这里先剥掉，保证只拼一次）；
+    - 其它情况按原样交给 OpenAI SDK。
+    """
+    base = (api_base or "").strip().rstrip("/")
+    if protocol == "raw" and base.endswith("/chat/completions"):
+        base = base[: -len("/chat/completions")]
+    return base
+
+
+def resolve_chat_base(provider: dict | None = None) -> str:
+    """当前 provider 的聊天根地址（含协议规整）。"""
+    provider = provider or _current_provider.get()
+    if provider:
+        base = normalize_api_base(
+            str(provider.get("api_base") or ""), str(provider.get("protocol") or "openai")
+        )
+        if base:
+            return base
+    return settings.LLM_BASE_URL
 
 
 def thinking_model_kwargs(provider: dict | None = None) -> dict:
@@ -129,6 +157,11 @@ def thinking_model_kwargs(provider: dict | None = None) -> dict:
 
     if not get_thinking_mode() and _thinking_capable(provider):
         extra["enable_thinking"] = False
+        # 关闭思考时部分网关（DashScope 兼容模式）要求
+        # reasoning_effort 必须为 'none'，否则 400：
+        # 'reasoning_effort' must be 'none' when 'enable_thinking' is false
+        if extra.get("reasoning_effort"):
+            extra["reasoning_effort"] = "none"
 
     return {"extra_body": extra} if extra else {}
 
@@ -151,10 +184,11 @@ class _RequestUsageCallback:
         usage = llm_output.get("token_usage") if isinstance(llm_output, dict) else None
         if not isinstance(usage, dict):
             return
-        details = usage.get("prompt_token_details")
+        # OpenAI 标准字段是 prompt_tokens_details；部分网关用 prompt_token_details
+        details = usage.get("prompt_tokens_details") or usage.get("prompt_token_details")
         cached = 0
         if isinstance(details, dict):
-            cached = int(details.get("cached_tokens") or 0)
+            cached = int(details.get("cached_tokens") or details.get("cache_read") or 0)
         meter.observe_usage(
             usage.get("prompt_tokens") or 0,
             usage.get("completion_tokens") or 0,
@@ -173,6 +207,57 @@ def set_provider(provider: dict | None) -> None:
 def get_current_provider() -> dict | None:
     """获取当前上下文中的 provider（调试/透传用）"""
     return _current_provider.get()
+
+
+def resolve_context_window(provider_id: str | None = None) -> int:
+    """解析上下文窗口（tokens）—— usage 分母 / 历史会话估算共用。
+
+    优先级:
+        显式 provider_id 的配置（模型选择器当前选中）
+        > 当前请求 contextvar 的 provider（流式对话进行中）
+        > 配置中心默认 provider
+        > settings.CONTEXT_WINDOW
+        > DEFAULT_CONTEXT_WINDOW(192K)
+
+    背景（2026-10-19 实测）:历史会话是普通 GET 请求,contextvar 里的 provider
+    为空,旧实现只看 contextvar → 恒回退 192K,与模型列表配置的 1M 不一致。
+    """
+    from app.core.usage_metrics import DEFAULT_CONTEXT_WINDOW
+
+    def _win(p: dict | None) -> int:
+        try:
+            return int((p or {}).get("context_window") or 0)
+        except (TypeError, ValueError):
+            return 0
+
+    # 1) 显式指定（前端 loadSession 会带当前模型 id）
+    if provider_id:
+        try:
+            from app.core.config_manager import get_config_manager
+
+            value = _win(get_config_manager().get_llm_config(provider_id))
+            if value > 0:
+                return value
+        except Exception:  # noqa: BLE001 —— 配置异常不应阻断
+            pass
+
+    # 2) 当前流式请求的 provider
+    value = _win(_current_provider.get())
+    if value > 0:
+        return value
+
+    # 3) 配置中心默认 provider（历史会话 / 无模型上下文时的主要路径）
+    try:
+        from app.core.config_manager import get_config_manager
+
+        value = _win(get_config_manager().get_llm_config(None))
+        if value > 0:
+            return value
+    except Exception:  # noqa: BLE001
+        pass
+
+    # 4) 全局配置 → 5) 默认
+    return int(getattr(settings, "CONTEXT_WINDOW", 0) or DEFAULT_CONTEXT_WINDOW)
 
 
 def get_model_name(provider: dict | None = None) -> str:
@@ -217,7 +302,8 @@ def _resolve_key_and_base(provider: dict | None = None) -> tuple[str, str]:
         mgr = get_config_manager()
         resolved = mgr.resolve_api_key(provider)
         key = resolved or ""
-        base = provider.get("api_base") or base
+        # 协议规整（raw 允许直接贴完整 /chat/completions 地址）
+        base = resolve_chat_base(provider)
     return key, base
 
 

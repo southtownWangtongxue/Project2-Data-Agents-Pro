@@ -13,6 +13,7 @@ DataAgent Pro 采用**单体镜像**（前端 + 后端一体）发布：GitHub A
 │      由 supervisord 同容器管理两个进程    │
 │  持久化卷（entrypoint 首次自动初始化）：  │
 │  configs / skills / resources / logs     │
+│  知识库产物：/app/knowledge              │
 └──────────────────────────────────────────┘
 ```
 
@@ -38,6 +39,22 @@ DOCKERHUB_TOKEN      # Docker Hub Access Token（非登录密码）
 ```
 
 产物镜像：`<username>/data-agent:<tag>`
+
+知识库另有两个 GitOps 工作流：
+
+- `.github/workflows/knowledge-openwiki-generate.yml`：生成 Wiki 并开 PR；
+- `.github/workflows/knowledge-wiki-publish.yml`：PR 校验；push 主分支后打包 zip 调用
+  `publish-wiki/archive`。
+
+需要的 GitHub 配置：
+
+```text
+Secrets:  KNOWLEDGE_PUBLISH_TOKEN / DASHSCOPE_API_KEY
+Variables: KNOWLEDGE_API_URL /（可选）OPENWIKI_MODEL_ID
+```
+
+`KNOWLEDGE_API_URL` 必须是 GitHub Runner 可访问的后端地址；本地 `127.0.0.1` 不可用。
+详见 [知识库 GitOps](../knowledge/openwiki.md)。
 
 > 海外 runner 稳定性说明：`backend/pyproject.toml` 中的 `[[tool.uv.index]]` 指向清华 PyPI 源，构建时已通过 Dockerfile 的 `ENV UV_DEFAULT_INDEX=https://pypi.org/simple` 覆盖为官方源，不影响本地开发。
 
@@ -85,6 +102,10 @@ docker compose ps
 | `agent_skills` | `/app/app/skills/skills` | 已安装的 Skill 实体目录 | 容器重建不丢，安装/卸载实时落盘 |
 | `agent_resources` | `/app/resources` | 资源文件 | 持久化 |
 | `agent_logs` | `/app/app/logs` | 运行日志 | 持久化 |
+
+知识库产物不占用上述卷：镜像构建时 `COPY knowledge/ /app/knowledge/`，并设置
+`KNOWLEDGE_WIKI_ROOT=/app/knowledge`。生产发布推荐使用
+`publish-wiki/archive` 上传 zip，不必把 Wiki 写进容器镜像。
 
 ### 热更新行为
 

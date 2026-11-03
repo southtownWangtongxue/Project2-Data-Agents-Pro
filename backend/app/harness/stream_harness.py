@@ -82,17 +82,17 @@ def _usage_tool_defs() -> str:
 
 
 def _usage_window() -> int:
-    """上下文窗口大小(占比分母):优先当前 provider 配置(模型选择器/配置中心可改)。"""
+    """上下文窗口大小(占比分母)。
+
+    统一走 `core.llm.resolve_context_window`:请求 provider > 配置中心默认
+    provider > settings > 192K(与历史会话估算口径一致)。
+    """
     from app.core.usage_metrics import DEFAULT_CONTEXT_WINDOW
 
     try:
-        from app.core.llm import get_current_provider
+        from app.core.llm import resolve_context_window
 
-        provider = get_current_provider() or {}
-        value = int(provider.get("context_window") or 0)
-        if value > 0:
-            return value
-        return int(getattr(settings, "CONTEXT_WINDOW", 0) or DEFAULT_CONTEXT_WINDOW)
+        return resolve_context_window()
     except Exception:  # noqa: BLE001
         return DEFAULT_CONTEXT_WINDOW
 
@@ -129,7 +129,7 @@ def _es_payload(sse: dict) -> dict:
     out = {}
     for key in ("sql", "name", "chart_type", "chart_config", "columns",
                 "row_count", "step_id", "tool_name", "intent", "error",
-                "content", "status"):
+                "content", "status", "args"):
         if key in sse:
             out[key] = sse[key]
     rows = sse.get("data")
@@ -216,6 +216,11 @@ async def stream_chat_harness(
     web_search: bool = False,
     runtime_context: str = "",
     thinking: bool = True,
+    skills: list[str] | None = None,
+    mcp_servers: list[str] | None = None,
+    agents: list[str] | None = None,
+    command: str | None = None,
+    user_type: str = "01",
 ):
     """Harness 主循环 SSE 生成器(接口与 _stream_chat/_stream_chat_deepagent 一致)。"""
     # 按请求指定的模型锁定 provider(与 legacy _stream_chat 的 set_provider 同款):
@@ -224,9 +229,31 @@ async def stream_chat_harness(
     # 思考模式开关(前端 Sender 开关):关闭时模型构建处注入 enable_thinking=False
     # (仅可控制模型);思考内容显隐由前端控制,持久化不受影响。
     set_thinking_mode(thinking)
+    # 本轮显式启用的能力(Skill / MCP):必须在 build_harness_agent() 之前设置,
+    # 它同时进入 Agent 装配 spec 与指纹(工具集构建期固化)。
+    try:
+        from app.harness.agent_factory import set_capabilities
+
+        set_capabilities(skills, mcp_servers, agents)
+    except Exception as exc:  # noqa: BLE001 —— 能力设置失败不阻断对话
+        log.warning("[Harness] 能力设置失败(忽略): %s", exc)
     # 按请求模式选 SOP 片段(data 基座 + report/doc 专属),模式变化会改变
     # Agent 装配指纹 → 自动重建
     set_current_mode(mode)
+    # 知识库工具只能从请求级 ContextVar 读取当前用户，禁止模型传 user_name
+    try:
+        from app.knowledge.principal import set_knowledge_user
+
+        set_knowledge_user({"user_name": user_name, "user_type": user_type})
+    except Exception as exc:  # noqa: BLE001 —— 身份上下文失败不阻断普通对话
+        log.warning("[Harness] 知识库身份上下文设置失败(忽略): %s", exc)
+    # /compact：本轮不调用主模型，由事件化摘要中间件强制压缩后 jump_to=end
+    try:
+        from app.harness.middleware.context_compression import set_manual_compaction
+
+        set_manual_compaction(command == "compact")
+    except Exception as exc:  # noqa: BLE001 —— 手动压缩标记失败不阻断普通对话
+        log.warning("[Harness] 手动压缩标记设置失败(忽略): %s", exc)
 
     agent = build_harness_agent()
     session_thread_id = existing_thread_id or f"{user_name}:{uuid.uuid4()}"
@@ -297,6 +324,12 @@ async def stream_chat_harness(
         # 瞬时 LLM 错误(OpenRouter 免费档间歇性 403/429/5xx)整段重放:
         # 实测同一请求 8 次失败 1 次,不重试则用户每次都要手动重发。
         transient_attempt = 0
+        # 上下文压缩事件队列：中间件在模型调用前触发，这里转成 SSE（协议只增）
+        from app.harness.context_budget import set_budget_reporter
+
+        budget_events: list[dict] = []
+        set_budget_reporter(lambda payload: budget_events.append(payload))
+
         while True:
             remain = _remaining()
             if remain <= 0:
@@ -343,6 +376,11 @@ async def stream_chat_harness(
                         # 静默期心跳:shield 保证 __anext__ 未被取消,长工具继续跑
                         yield ": ping\n\n"
                         continue
+
+                    # 压缩事件先于本轮模型输出下发（前端据此显示「已压缩」标记）
+                    while budget_events:
+                        payload = budget_events.pop(0)
+                        yield _sse_event({"type": "context_compressed", **payload})
 
                     for sse in bridge.feed(event):
                         if sse["type"] == "token":
@@ -406,9 +444,35 @@ async def stream_chat_harness(
                 continue
             if not interrupted:
                 break
+
+        # /compact 走 jump_to=end 时可能没有后续模型事件；流结束前补发压缩事件，
+        # 保证前端一定能收到 context_compressed（普通摘要路径通常已实时下发）。
+        while budget_events:
+            payload = budget_events.pop(0)
+            yield _sse_event({"type": "context_compressed", **payload})
     finally:
         # 清理 hitl 等待登记(legacy 同款):客户端断连/取消不留悬挂 waiter
         hitl.cancel(session_thread_id)
+        # 清理上下文压缩上报通道（请求级 ContextVar，避免串会话）
+        try:
+            from app.harness.context_budget import set_budget_reporter
+
+            set_budget_reporter(None)
+        except Exception:  # noqa: BLE001
+            pass
+        # 清理 /compact 标记（请求级 ContextVar，避免影响后续普通对话）
+        try:
+            from app.harness.middleware.context_compression import set_manual_compaction
+
+            set_manual_compaction(False)
+        except Exception:  # noqa: BLE001
+            pass
+        try:
+            from app.knowledge.principal import clear_knowledge_user
+
+            clear_knowledge_user()
+        except Exception:  # noqa: BLE001
+            pass
         # L2:富事件入库。放 finally——异常/取消路径也落盘。
         # SessionEventStore 以自增 id 承担 seq,投影按 type 过滤,故追加在
         # turn_end 之后不影响派生消息。

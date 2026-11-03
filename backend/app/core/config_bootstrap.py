@@ -16,6 +16,14 @@ KNOWN_CONFIGS: list[str] = [
     "approval_policy.json",
     "command_whitelist.json",
     "patch.json",
+    # 输入模板（词槽）：输入框「功能应用」读取
+    "input_templates.json",
+    # 供应商预设（模型配置弹窗的下拉数据源）
+    "llm_vendors.json",
+    # 社区 Skill 源（管理员自定义索引地址）
+    "skill_sources.json",
+    # 插件启停状态（安装目录在 app/plugins/）
+    "plugins.json",
 ]
 
 

@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "generatedBy": "openwiki/0.7.2",
+  "generatedAt": "2026-11-02T00:00:00Z",
+  "pages": [
+    {"path": "index.md", "title": "DataAgent Pro 知识库", "type": "index"},
+    {"path": "concepts/data-dictionary.md", "title": "DataAgent Pro 数据字典", "type": "data-dictionary"},
+    {"path": "concepts/metrics.md", "title": "DataAgent Pro 指标口径", "type": "metric-definition"},
+    {"path": "concepts/sop.md", "title": "DataAgent Pro 运维 SOP", "type": "sop"},
+    {"path": "concepts/architecture.md", "title": "DataAgent Pro 知识库架构", "type": "architecture"}
+  ]
+}

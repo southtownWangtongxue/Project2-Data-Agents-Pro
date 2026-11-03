@@ -1,0 +1,81 @@
+name: Generate Knowledge Wiki
+
+# 手动或每周一生成 OpenWiki，产物通过 PR 进入评审。
+# PR 合并后再由 knowledge-wiki-publish.yml 调用 publish-wiki。
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 2 * * 1"
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: knowledge-openwiki-generate
+  cancel-in-progress: false
+
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      OPENWIKI_PROVIDER: openai-compatible
+      OPENWIKI_MODEL_ID: ${{ vars.OPENWIKI_MODEL_ID || 'qwen3.8-flash' }}
+      OPENAI_COMPATIBLE_BASE_URL: https://dashscope.aliyuncs.com/compatible-mode/v1
+      OPENAI_COMPATIBLE_API_KEY: ${{ secrets.DASHSCOPE_API_KEY }}
+      OPENWIKI_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22.22.0"
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install OpenWiki
+        run: npm install -g openwiki@0.7.2 --no-audit --no-fund
+
+      - name: Generate in isolated source repo
+        run: |
+          set -euo pipefail
+          rm -rf .openwiki-work
+          mkdir -p .openwiki-work/data-platform
+          cp -R knowledge/data-platform/source/. .openwiki-work/data-platform/
+          cd .openwiki-work/data-platform
+          git init -q
+          git config user.name "openwiki-ci"
+          git config user.email "openwiki-ci@users.noreply.github.com"
+          git add .
+          git commit -qm "seed knowledge sources"
+          if [ -f openwiki/index.md ]; then
+            openwiki code --update --print --language zh-CN
+          else
+            openwiki code --init --print --language zh-CN
+          fi
+          rm -rf ../../knowledge/data-platform/openwiki
+          mkdir -p ../../knowledge/data-platform/openwiki
+          cp -R openwiki/. ../../knowledge/data-platform/openwiki/
+          cd ../..
+          python scripts/validate_openwiki.py --root knowledge/data-platform/openwiki
+
+      - name: Open PR with generated wiki
+        uses: peter-evans/create-pull-request@v6
+        with:
+          branch: knowledge/openwiki-data-platform
+          delete-branch: true
+          title: "docs(knowledge): update data-platform OpenWiki"
+          commit-message: "docs(knowledge): update data-platform OpenWiki"
+          body: |
+            由 OpenWiki CI 自动生成。
+
+            - 仅包含 `knowledge/data-platform/openwiki/`
+            - 合并前请检查 Claims、指标 SQL、敏感信息
+            - 合并后 `knowledge-wiki-publish.yml` 会调用 publish-wiki
+          add-paths: |
+            knowledge/data-platform/openwiki

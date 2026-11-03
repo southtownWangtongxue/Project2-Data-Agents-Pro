@@ -1,0 +1,53 @@
+{
+  "templates": [
+    {
+      "id": "writer",
+      "name": "写作助手",
+      "icon": "fileText",
+      "description": "带词槽的文章写作模板",
+      "template": "请帮我写一篇关于{{topic}}的文章。要求是{{length}}字。",
+      "slots": [
+        { "key": "topic", "label": "主题", "placeholder": "请输入主题", "required": true },
+        {
+          "key": "length",
+          "label": "字数",
+          "required": false,
+          "default": "800",
+          "options": ["300", "500", "800", "1200", "2000"]
+        }
+      ]
+    },
+    {
+      "id": "weekly_report",
+      "name": "数据周报",
+      "icon": "chart",
+      "description": "按周对核心表做环比与异常分析",
+      "template": "请基于{{tables}}做本{{period}}的数据周报：环比变化、Top 异常、以及 3 条可执行建议。",
+      "slots": [
+        {
+          "key": "tables",
+          "label": "分析表",
+          "placeholder": "选择或输入表名",
+          "required": true
+        },
+        {
+          "key": "period",
+          "label": "周期",
+          "required": false,
+          "default": "周",
+          "options": ["周", "月", "季度"]
+        }
+      ]
+    },
+    {
+      "id": "sql_review",
+      "name": "SQL 审查",
+      "icon": "code",
+      "description": "检查 SQL 的正确性、性能与安全性",
+      "template": "请审查下面的 SQL，指出正确性问题、性能风险与改写建议：\n{{sql}}",
+      "slots": [
+        { "key": "sql", "label": "SQL", "placeholder": "粘贴 SQL", "required": true, "multiline": true }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "_comment": "社区 Skill 源（管理员在配置中心维护）。url 指向索引 JSON：{skills:[{id,name,description,version,download_url}]} 或直接数组。",
+  "sources": [
+    {
+      "id": "community",
+      "name": "社区示例源",
+      "url": "https://example.com/skills/index.json",
+      "enabled": false
+    }
+  ]
+}

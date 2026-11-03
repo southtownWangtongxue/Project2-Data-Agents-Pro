@@ -1,10 +1,11 @@
 """
 DeepAgent Harness — 工厂函数，创建顶层 DeepAgent 实例
 
-整合三个核心 Middleware:
-- TodoListMiddleware:    复杂任务自动拆解与跟踪
-- FilesystemMiddleware:  中间结果持久化 / 长期记忆
-- SubAgentMiddleware:     动态子 Agent 创建与委派
+本模块只做薄封装（model/tools/subagents/checkpointer）；中间件由
+`app/harness/agent_factory.py` 显式装配：
+- TodoListMiddleware:    0.7 起为 opt-in，需显式加入（plan/step_id 依赖）
+- FilesystemMiddleware:  同名替换内置实例，工具白名单排除 delete
+- SubAgentMiddleware:    deepagents 默认提供，插件子代理经 subagents=... 注入
 
 集成 Anthropic Skills: Skill 指令注入 system_prompt，执行脚本作为工具挂载
 """
@@ -147,7 +148,7 @@ def _build_model():
     # 思考模式开关（前端 Sender 开关 → chat_completions contextvar）：关闭且模型
     # 可控制时注入 enable_thinking=False；不可控制的模型不注入（避免网关 400）。
     from app.core.llm import thinking_model_kwargs
-    return init_chat_model(
+    model = init_chat_model(
         model=model_name,
         model_provider="openai",
         temperature=_resolve_temperature(provider),
@@ -158,6 +159,22 @@ def _build_model():
         stream_usage=True,
         **thinking_model_kwargs(provider),
     )
+
+    # 把聊天侧实际窗口写进 model.profile：deepagents 0.7 内置摘要按
+    # `max_input_tokens` 取 0.85 fraction；缺 profile 时会退化为固定 170K，
+    # 导致 1M 窗口被过早压缩。已有 profile 更小时以更小值为准。
+    try:
+        from app.core.llm import resolve_context_window
+
+        window = int(resolve_context_window() or 0)
+        existing = (model.profile or {}).get("max_input_tokens") if isinstance(model.profile, dict) else None
+        effective = min(window, int(existing)) if window > 0 and existing else window
+        if effective > 0:
+            model.profile = {**(model.profile or {}), "max_input_tokens": effective}
+    except Exception:  # noqa: BLE001 —— 仅影响摘要阈值，不影响主流程
+        pass
+
+    return model
 
 
 def create_deep_agent(

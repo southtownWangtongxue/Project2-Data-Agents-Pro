@@ -30,9 +30,10 @@ from __future__ import annotations
 import json
 from typing import Any, Iterable
 
-# 上下文窗口默认按 192K 计（与 DeepSeek/V3 级模型的常见窗口一致）；
-# 真实窗口由 settings 覆盖，未配置时用此默认值做占比分母。
-DEFAULT_CONTEXT_WINDOW = 192_000
+# 上下文窗口默认按 1M 计（2026-10-22：主流模型已普遍 1M）；
+# 真实窗口仍由 provider/settings 覆盖，未配置时才用此默认值做占比分母。
+# 只改「默认与兜底」——显式配置的较小窗口（如 DeepSeek 128K）保持原值。
+DEFAULT_CONTEXT_WINDOW = 1_000_000
 
 # CJK 统一表意文字区段（含扩展 A 与兼容区），用于 token 估算
 _CJK_RANGES = (
@@ -100,6 +101,63 @@ def tool_defs_text(tools: Iterable[Any] | None) -> str:
     return "\n".join(p for p in parts if p)
 
 
+def _int(value: object) -> int:
+    try:
+        return int(value or 0)  # type: ignore[arg-type]
+    except (TypeError, ValueError):
+        return 0
+
+
+def _cached_tokens(chunk: object, usage: dict | None = None) -> int:
+    """从 usage_metadata 或 response_metadata.token_usage 提取缓存读取量。
+
+    不同网关字段名不一致：
+    - LangChain usage_metadata.input_token_details.cache_read（OpenAI/Anthropic 适配）
+    - OpenAI prompt_tokens_details.cached_tokens
+    - DeepSeek prompt_cache_hit_tokens
+    """
+    details = (usage or {}).get("input_token_details")
+    if isinstance(details, dict):
+        for key in ("cache_read", "cached_tokens", "cache_read_input_tokens"):
+            value = _int(details.get(key))
+            if value:
+                return value
+
+    response_metadata = getattr(chunk, "response_metadata", None)
+    token_usage = None
+    if isinstance(response_metadata, dict):
+        token_usage = response_metadata.get("token_usage") or response_metadata.get("usage")
+    if isinstance(token_usage, dict):
+        prompt_details = (
+            token_usage.get("prompt_tokens_details")
+            or token_usage.get("input_tokens_details")
+            or {}
+        )
+        if isinstance(prompt_details, dict):
+            for key in ("cached_tokens", "cache_read", "cache_read_input_tokens"):
+                value = _int(prompt_details.get(key))
+                if value:
+                    return value
+        for key in ("cache_read_input_tokens", "prompt_cache_hit_tokens"):
+            value = _int(token_usage.get(key))
+            if value:
+                return value
+    return 0
+
+
+def _usage_from_response_metadata(chunk: object) -> tuple[int, int]:
+    """部分网关只在 response_metadata.token_usage 里给 usage（无 usage_metadata）。"""
+    response_metadata = getattr(chunk, "response_metadata", None)
+    if not isinstance(response_metadata, dict):
+        return 0, 0
+    token_usage = response_metadata.get("token_usage") or response_metadata.get("usage")
+    if not isinstance(token_usage, dict):
+        return 0, 0
+    inp = _int(token_usage.get("prompt_tokens") or token_usage.get("input_tokens"))
+    out = _int(token_usage.get("completion_tokens") or token_usage.get("output_tokens"))
+    return inp, out
+
+
 class UsageMeter:
     """一次请求内的 token 计量器（纯内存，无 IO，可单测）。"""
 
@@ -132,10 +190,12 @@ class UsageMeter:
         if getattr(chunk, "content", "") or getattr(chunk, "tool_call_chunks", None):
             self._turn_counted = False
         usage = getattr(chunk, "usage_metadata", None)
-        if not isinstance(usage, dict):
-            return
-        inp = int(usage.get("input_tokens") or 0)
-        out = int(usage.get("output_tokens") or 0)
+        usage = usage if isinstance(usage, dict) else None
+        inp = _int((usage or {}).get("input_tokens"))
+        out = _int((usage or {}).get("output_tokens"))
+        if not inp and not out:
+            # 部分 OpenAI 兼容网关只在 response_metadata.token_usage 里给
+            inp, out = _usage_from_response_metadata(chunk)
         if not inp and not out:
             return
         # 同一回合内重复下发（网关补 usage-only chunk）时跳过
@@ -144,11 +204,7 @@ class UsageMeter:
         self._turn_counted = True
         self.input_tokens += inp
         self.output_tokens += out
-        details = usage.get("input_token_details")
-        if isinstance(details, dict):
-            self.cached_tokens += int(
-                details.get("cache_read") or details.get("cached_tokens") or 0
-            )
+        self.cached_tokens += _cached_tokens(chunk, usage)
 
     def observe_usage(self, inp: int, out: int, cached: int = 0) -> None:
         """直接累加一次回合用量（on_llm_end 回调路径，口径同 observe_chunk）。"""

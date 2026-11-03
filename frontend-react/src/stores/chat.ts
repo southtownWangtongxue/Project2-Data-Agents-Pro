@@ -113,7 +113,38 @@ interface ChatStore {
   /* 排队(运行中再发送则入队) */
   pendingQueue: { text: string; mode: string; webSearch: boolean }[]
 
+  /* 最近一次上下文压缩（context_compressed）：供读数条展示 + 轻提示 */
+  compression: { stage: string; beforeTokens: number; afterTokens: number; maxTokens: number } | null
+  compressionNotice: string | null
+
+  /* ── 输入框结构化载荷(2026-10-19)────────────────────────────
+     附件 / 引用 / 词槽 / 显式启用的能力:与文本一起提交,后端装配成
+     上下文并注册工具(Skill/MCP)。 */
+  attachments: InputAttachment[]
+  references: InputReference[]
+  slots: Record<string, string>
+  /** 本轮显式启用的 Skill / MCP server id */
+  skills: string[]
+  mcpServers: string[]
+  /** 本轮指定的插件子代理（@Agent） */
+  agents: string[]
+  /** 本轮触发的斜杠命令 id（模板已展开进文本） */
+  command: string | null
+
   /* actions */
+  addAttachment: (file: InputAttachment) => void
+  removeAttachment: (fileId: string) => void
+  addReference: (ref: InputReference) => void
+  removeReference: (index: number) => void
+  setSlot: (key: string, value: string) => void
+  clearSlots: () => void
+  toggleSkill: (id: string) => void
+  toggleMcpServer: (id: string) => void
+  toggleAgent: (id: string) => void
+  setCommand: (id: string | null) => void
+  /** 提交后清空一次性输入载荷(附件/引用/词槽;技能与 MCP 保留) */
+  clearInputContext: () => void
+
   sendMessage: (text: string, mode?: string, webSearch?: boolean, model?: string) => Promise<void>
   cancelGeneration: () => void
   retryLastMessage: () => Promise<void>
@@ -139,15 +170,49 @@ interface ChatStore {
   newSession: () => void
 }
 
+/** 输入框附件(上传后由后端返回 file_id) */
+export interface InputAttachment {
+  fileId: string
+  name: string
+  size: number
+  ext: string
+  kind: 'file' | 'longtext'
+}
+
+/** 输入框引用对象(@ 或「文件引用」产生) */
+export interface InputReference {
+  type: 'table' | 'doc' | 'message' | 'chart' | 'file' | 'metric' | string
+  id?: string
+  label: string
+}
+
 const STORAGE_MODEL_KEY = 'selectedModelId'
 const STORAGE_THINKING_KEY = 'thinkingMode'
+/** 联网搜索偏好(2026-10-19 起默认开启;用户关闭后记住选择) */
+const STORAGE_WEB_SEARCH_KEY = 'webSearchEnabled'
 /** 会话列表分页每页条数（与后端 list_sessions limit 上限对齐） */
 const SESSIONS_PAGE_SIZE = 30
 const abortRef: { current: AbortController | null } = { current: null }
 
 export const useChatStore = create<ChatStore>((set, get) => {
   /** 拉取一轮 SSE 并在事件流上驱动 reducer */
-  const runStream = async (question: string, mode: string, webSearch: boolean, model: string | undefined, threadId: string, thinking: boolean = get().thinking) => {
+  const runStream = async (
+    question: string,
+    mode: string,
+    webSearch: boolean,
+    model: string | undefined,
+    threadId: string,
+    thinking: boolean = get().thinking,
+    input: {
+      attachments: InputAttachment[]
+      references: InputReference[]
+      slots: Record<string, string>
+      skills: string[]
+      mcpServers: string[]
+      agents: string[]
+      command: string | null
+    } = { attachments: [], references: [], slots: {}, skills: [], mcpServers: [], agents: [], command: null },
+  ) => {
     const state = get()
     // 构建对话历史(SQL/结果消息转摘要,与 Vue 端一致)
     const history = state.chat.messages
@@ -217,6 +282,27 @@ export const useChatStore = create<ChatStore>((set, get) => {
         }
         return
       }
+      /* context_compressed：上下文两级压缩（裁剪工具结果 / 摘要历史）。
+         非消息事件——写入 store 供读数条展示，并弹 5s 轻提示 */
+      if (ev.type === E.CONTEXT_COMPRESSED) {
+        const stage = String(ev.stage || 'trim_tools')
+        const before = ev.before_tokens || 0
+        const after = ev.after_tokens || 0
+        const label = stage === 'summarize' ? '已摘要较早对话' : '已裁剪旧工具结果'
+        const fmt = (n: number) => (n >= 1000 ? `${(n / 1000).toFixed(1)}K` : String(n))
+        set({
+          compression: {
+            stage,
+            beforeTokens: before,
+            afterTokens: after,
+            maxTokens: ev.max_tokens || 0,
+          },
+          compressionNotice: `${label}（上下文 ${fmt(before)} → ${fmt(after)} tokens）`,
+        })
+        window.setTimeout(() => set({ compressionNotice: null }), 5000)
+        return
+      }
+
       /* usage：计量数据非消息，store 层消费（reducer 不感知），done 前到达。
          后端事件为扁平结构（type + input_tokens/... + context），协议只增不改 */
       if (ev.type === E.USAGE && typeof ev.total_tokens === 'number') {
@@ -282,6 +368,14 @@ export const useChatStore = create<ChatStore>((set, get) => {
         thinking,
         model,
         thread_id: threadId || undefined,
+        /* 输入框结构化载荷:引用 / 附件 / 词槽 / 显式启用的能力 */
+        skills: input.skills,
+        mcp_servers: input.mcpServers,
+        agents: input.agents,
+        command: input.command || undefined,
+        attachments: input.attachments.map(a => a.fileId),
+        references: input.references,
+        slots: input.slots,
       },
       { onEvent, onError: msg => {
         set(st => ({ chat: applyEvent(st.chat, { type: E.ERROR, error: msg, recoverable: true }) }))
@@ -308,19 +402,56 @@ export const useChatStore = create<ChatStore>((set, get) => {
     turns: [],
     currentTurnIndex: 0,
     lastPerf: null,
-    contextUsage: { estimatedTokens: 0, window: 192000 },
+    contextUsage: { estimatedTokens: 0, window: 1000000 },
     usage: null,
+    compression: null,
+    compressionNotice: null,
     sessionStats: initialSessionStats(),
     suggestions: [],
     suggestionsLoading: false,
     mode: 'data',
-    webSearch: false,
+    /* 联网搜索:默认开启(仅当用户显式关闭过才为 false) */
+    webSearch: localStorage.getItem(STORAGE_WEB_SEARCH_KEY) !== 'false',
     model: localStorage.getItem(STORAGE_MODEL_KEY) || '',
     /* 思考模式:用户偏好,默认关(需求:设计为开关而不是默认开启) */
     thinking: localStorage.getItem(STORAGE_THINKING_KEY) === 'true',
     thinkingCapable: true,
     feedbacks: {},
     pendingQueue: [],
+    attachments: [],
+    references: [],
+    slots: {},
+    skills: [],
+    mcpServers: [],
+    agents: [],
+    command: null,
+
+    addAttachment: file => set(s => ({
+      attachments: s.attachments.some(a => a.fileId === file.fileId)
+        ? s.attachments
+        : [...s.attachments, file],
+    })),
+    removeAttachment: fileId => set(s => ({ attachments: s.attachments.filter(a => a.fileId !== fileId) })),
+    addReference: ref => set(s => ({
+      references: s.references.some(r => r.type === ref.type && r.id === ref.id && r.label === ref.label)
+        ? s.references
+        : [...s.references, ref],
+    })),
+    removeReference: index => set(s => ({ references: s.references.filter((_, i) => i !== index) })),
+    setSlot: (key, value) => set(s => ({ slots: { ...s.slots, [key]: value } })),
+    clearSlots: () => set({ slots: {} }),
+    toggleSkill: id => set(s => ({
+      skills: s.skills.includes(id) ? s.skills.filter(x => x !== id) : [...s.skills, id],
+    })),
+    toggleMcpServer: id => set(s => ({
+      mcpServers: s.mcpServers.includes(id) ? s.mcpServers.filter(x => x !== id) : [...s.mcpServers, id],
+    })),
+    toggleAgent: id => set(s => ({
+      agents: s.agents.includes(id) ? s.agents.filter(x => x !== id) : [...s.agents, id],
+    })),
+    setCommand: id => set({ command: id }),
+
+    clearInputContext: () => set({ attachments: [], references: [], slots: {}, agents: [], command: null }),
 
     sendMessage: async (text, mode = get().mode, webSearch = get().webSearch, model = get().model) => {
       if (!text.trim()) return
@@ -336,7 +467,19 @@ export const useChatStore = create<ChatStore>((set, get) => {
       }))
       const threadId = get().chat.threadId
       abortRef.current = new AbortController()
-      await runStream(text.trim(), mode, webSearch, model || undefined, threadId, get().thinking)
+      const snapshot = get()
+      const input = {
+        attachments: snapshot.attachments,
+        references: snapshot.references,
+        slots: snapshot.slots,
+        skills: snapshot.skills,
+        mcpServers: snapshot.mcpServers,
+        agents: snapshot.agents,
+        command: snapshot.command,
+      }
+      /* 一次性载荷发完即清(附件/引用/词槽);技能与 MCP 选择保留供下一轮 */
+      get().clearInputContext()
+      await runStream(text.trim(), mode, webSearch, model || undefined, threadId, get().thinking, input)
       // 排队 flush
       const q = get().pendingQueue
       if (q.length) {
@@ -432,7 +575,11 @@ export const useChatStore = create<ChatStore>((set, get) => {
             estimated?: boolean
             context?: { system_prompt: number; tool_defs: number; messages: number; window: number; used_pct: number }
           } | null
-        }>(`/chat/sessions/${encodeURIComponent(threadId)}`)
+        }>(`/chat/sessions/${encodeURIComponent(threadId)}${
+          /* 带上当前选中模型:后端按该模型配置的 context_window 估算
+             「上下文已用」分母(否则历史会话恒按默认 provider 计算) */
+          get().model ? `?model=${encodeURIComponent(get().model)}` : ''
+        }`)
         const turns = (data.nodes || []).map(n => ({
           index: n.index,
           title: n.title || `第${n.index + 1}轮`,
@@ -445,6 +592,9 @@ export const useChatStore = create<ChatStore>((set, get) => {
           chat: { ...initialChatState(), threadId },
           turns,
           currentTurnIndex: Math.max(0, turns.length - 1),
+          /* 切换会话清空上一轮的压缩状态（避免误导为当前会话已压缩） */
+          compression: null,
+          compressionNotice: null,
           usage: u && typeof u.total_tokens === 'number'
             ? {
                 inputTokens: u.input_tokens || 0,
@@ -539,7 +689,10 @@ export const useChatStore = create<ChatStore>((set, get) => {
     setTurnIndex: index => set({ currentTurnIndex: index }),
 
     setMode: m => set({ mode: m }),
-    setWebSearch: v => set({ webSearch: v }),
+    setWebSearch: v => {
+      localStorage.setItem(STORAGE_WEB_SEARCH_KEY, String(v))
+      set({ webSearch: v })
+    },
     setThinking: v => {
       localStorage.setItem(STORAGE_THINKING_KEY, String(v))
       set({ thinking: v })
@@ -615,7 +768,11 @@ export const useChatStore = create<ChatStore>((set, get) => {
       })
     },
 
-    newSession: () => get().clearMessages(),
+    newSession: () => {
+      get().clearMessages()
+      /* 新会话清空一次性输入载荷(附件/引用/词槽);技能与 MCP 选择保留 */
+      get().clearInputContext()
+    },
   }
 })
 

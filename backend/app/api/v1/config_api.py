@@ -13,6 +13,7 @@ from pydantic import BaseModel, Field
 from app.api.v1.auth import get_current_user
 from app.core.config_bootstrap import get_setup_status
 from app.core.config_manager import get_config_manager
+from app.utils.log_utils import log
 
 router = APIRouter(prefix="/config", tags=["config"])
 
@@ -54,8 +55,18 @@ async def setup_status(_admin=Depends(require_admin)):
 
 @router.get("/llm")
 async def list_llm(_admin=Depends(require_admin)):
+    """模型列表。
+
+    读取时做一次 `normalize_provider`（不落盘）：旧配置缺 `vendor /
+    max_context_window / context_window / thinking_mode` 时按厂商预设或
+    `context_window` 兜底，避免前端出现「上限 —」「深度思考不支持」这类
+    由缺字段导致的误判（2026-10-20）。
+    """
+    from app.core.vendors import normalize_provider
+
     mgr = get_config_manager()
-    return {"providers": mgr.llm_providers, "mode_defaults": mgr.mode_defaults}
+    providers = [normalize_provider(p) for p in mgr.llm_providers]
+    return {"providers": providers, "mode_defaults": mgr.mode_defaults}
 
 
 class LLMCapabilities(BaseModel):
@@ -88,34 +99,164 @@ class LLMProvider(BaseModel):
     temperature: float = 0.3
     max_tokens: int = 4096
     # 上下文窗口(tokens):读数条「上下文已用」的分母,三弹窗联动(2026-10-18)
-    context_window: int = 192_000
+    context_window: int = 1_000_000
+    # 模型硬上限（tokens）：管理端只读展示，聊天侧实际窗口不得超过它
+    max_context_window: int = 1_000_000
+    # 供应商预设 id（custom / tencent-tokenhub-sg / zhipu / kimi / minimax / deepseek）
+    vendor: str = "custom"
+    # 协议：openai = SDK 自动补全 /chat/completions；raw = 允许直接填完整地址
+    protocol: str = "openai"
     is_default: bool = False
     enabled: bool = True
     # 全模态与思考能力
     capabilities: LLMCapabilities = Field(default_factory=LLMCapabilities)
-    # 思考模式(前端 ReasoningBlock 展示开关;关闭=仅隐藏,不丢弃已采集的思考)
-    thinking_mode: bool = False
+    # 思考模式（单一事实来源；capabilities.thinking 仅为旧配置只读兼容）
+    thinking_mode: bool = True
     params: LLMParams = Field(default_factory=LLMParams)
+
+
+def _slugify(text: str) -> str:
+    """模型名 → provider id（界面已不展示 id，由后端自动生成）。"""
+    import re as _re
+
+    slug = _re.sub(r"[^a-z0-9]+", "-", (text or "").lower()).strip("-")
+    return (slug or "model")[:48]
+
+
+@router.get("/llm/vendors", summary="供应商预设（模型配置下拉数据源）")
+async def list_llm_vendors(_admin=Depends(require_admin)):
+    from app.core.vendors import list_vendors
+
+    return {"vendors": list_vendors()}
+
+
+class LLMTestRequest(BaseModel):
+    """「测试连接」入参：保存前验证 Key / 地址 / 模型是否可用。"""
+
+    api_base: str
+    api_key: str = ""
+    api_key_env: str = ""
+    key_mode: str = "direct"
+    model: str
+    protocol: str = "openai"
+
+
+@router.post("/llm/test", summary="测试模型连通性（不落库）")
+async def test_llm(body: LLMTestRequest, _admin=Depends(require_admin)):
+    """最小化探测：先 `/models`，不可用时发一次 1-token 对话。
+
+    只返回可执行结论（DNS / TLS / 401 / 404 / 超时），不记录明文 key。
+    """
+    import os as _os
+    import time as _time
+
+    import httpx as _httpx
+
+    from app.core.llm import normalize_api_base
+
+    base = normalize_api_base(body.api_base, body.protocol)
+    if not base:
+        raise HTTPException(400, "接口地址不能为空")
+
+    key = (body.api_key or "").strip()
+    if not key and body.key_mode == "env" and body.api_key_env:
+        key = (_os.getenv(body.api_key_env) or "").strip()
+    if not key:
+        return {"ok": False, "latency_ms": 0, "status": 0, "method": "none",
+                "detail": "缺少 API Key（环境变量未读取到，或未填写）"}
+
+    headers = {"Authorization": f"Bearer {key}", "Content-Type": "application/json"}
+    started = _time.monotonic()
+
+    def _ms() -> int:
+        return int((_time.monotonic() - started) * 1000)
+
+    try:
+        async with _httpx.AsyncClient(timeout=12.0) as client:
+            # 1) 优先列模型：轻量且能验证鉴权
+            try:
+                r = await client.get(f"{base}/models", headers=headers)
+                if r.status_code == 200:
+                    models = []
+                    try:
+                        models = [m.get("id") for m in (r.json().get("data") or [])][:200]
+                    except Exception:  # noqa: BLE001
+                        models = []
+                    return {"ok": True, "latency_ms": _ms(), "status": 200,
+                            "method": "models", "detail": "连接成功", "models": models}
+                if r.status_code in (401, 403):
+                    return {"ok": False, "latency_ms": _ms(), "status": r.status_code,
+                            "method": "models", "detail": "鉴权失败：API Key 无效或无权限"}
+                if r.status_code not in (404, 405):
+                    detail = (r.text or "")[:180]
+                    return {"ok": False, "latency_ms": _ms(), "status": r.status_code,
+                            "method": "models", "detail": f"接口返回 {r.status_code}：{detail}"}
+            except _httpx.TimeoutException:
+                return {"ok": False, "latency_ms": _ms(), "status": 0,
+                        "method": "models", "detail": "连接超时（12s），检查网络或代理"}
+            except _httpx.ConnectError as exc:
+                return {"ok": False, "latency_ms": _ms(), "status": 0,
+                        "method": "models", "detail": f"无法连接（DNS/TLS/网络）：{exc}"}
+
+            # 2) 回退：1-token 对话（部分网关不实现 /models）
+            r2 = await client.post(
+                f"{base}/chat/completions",
+                headers=headers,
+                json={
+                    "model": body.model,
+                    "messages": [{"role": "user", "content": "ping"}],
+                    "max_tokens": 1,
+                    "stream": False,
+                },
+            )
+            if r2.status_code == 200:
+                return {"ok": True, "latency_ms": _ms(), "status": 200,
+                        "method": "chat", "detail": "连接成功（对话探测）"}
+            if r2.status_code in (401, 403):
+                detail = "鉴权失败：API Key 无效或无权限"
+            elif r2.status_code == 404:
+                detail = "模型不存在或路径不正确（检查接口地址 / 模型名）"
+            else:
+                detail = f"接口返回 {r2.status_code}：{(r2.text or '')[:180]}"
+            return {"ok": False, "latency_ms": _ms(), "status": r2.status_code,
+                    "method": "chat", "detail": detail}
+    except _httpx.TimeoutException:
+        return {"ok": False, "latency_ms": _ms(), "status": 0, "method": "chat",
+                "detail": "连接超时（12s），检查网络或代理"}
+    except Exception as exc:  # noqa: BLE001 —— 探测失败不影响保存
+        return {"ok": False, "latency_ms": _ms(), "status": 0, "method": "chat",
+                "detail": f"连接失败：{exc}"}
 
 
 @router.post("/llm")
 async def create_llm(provider: LLMProvider, _admin=Depends(require_admin)):
-    if not provider.id or not provider.id.strip():
-        raise HTTPException(400, "Provider id 不能为空")
+    from app.core.vendors import normalize_provider
+
     mgr = get_config_manager()
     data = mgr.get("llm_providers.json")
     providers = data.get("providers", [])
-    if any(p["id"] == provider.id for p in providers):
-        raise HTTPException(400, f"Provider {provider.id} 已存在")
-    if provider.is_default:
+
+    payload = normalize_provider(provider.model_dump())
+    # id 界面已隐藏：未提供时按模型名自动生成，冲突时追加序号
+    base_id = _slugify(payload.get("id") or payload.get("model") or "model")
+    pid = base_id
+    n = 1
+    existing = {p.get("id") for p in providers}
+    while pid in existing:
+        n += 1
+        pid = f"{base_id}-{n}"
+    payload["id"] = pid
+    payload["name"] = payload.get("name") or payload.get("model") or pid
+
+    if payload.get("is_default"):
         for p in providers:
             p["is_default"] = False
-    providers.append(provider.model_dump())
+    providers.append(payload)
     data["providers"] = providers
     err = mgr.save("llm_providers.json", data)
     if err:
         raise HTTPException(500, f"保存失败: {err}")
-    return {"ok": True}
+    return {"ok": True, "id": pid}
 
 
 # 注意：静态路径 /llm/mode-defaults 必须先于 /llm/{provider_id} 注册，
@@ -126,7 +267,7 @@ class ProviderRuntime(BaseModel):
     只更新这两项,避免前端为改一个数值回传整个 provider(含 api_key)。
     """
 
-    context_window: int | None = Field(None, ge=1_000, le=4_000_000, description="上下文窗口 tokens")
+    context_window: int | None = Field(None, ge=1_000, le=8_000_000, description="上下文窗口 tokens")
     reasoning_effort: str | None = Field(None, description="思考强度: '' | minimal | low | medium | high | max")
 
 
@@ -148,6 +289,11 @@ async def update_provider_runtime(
     if target is None:
         raise HTTPException(404, f"Provider {provider_id} 不存在")
     if body.context_window is not None:
+        # 聊天侧实际窗口不得超过模型硬上限（只读字段，管理端不可改）
+        limit = int(target.get("max_context_window") or target.get("context_window") or 0)
+        if limit > 0:
+            body.context_window = min(int(body.context_window), limit)
+    if body.context_window is not None:
         target["context_window"] = int(body.context_window)
     if body.reasoning_effort is not None:
         params = target.get("params") or {}
@@ -159,7 +305,7 @@ async def update_provider_runtime(
     return {
         "ok": True,
         "id": provider_id,
-        "context_window": target.get("context_window", 192_000),
+        "context_window": target.get("context_window", 1_000_000),
         "reasoning_effort": (target.get("params") or {}).get("reasoning_effort", ""),
     }
 
@@ -175,6 +321,8 @@ async def update_mode_defaults(body: dict, _admin=Depends(require_admin)):
 
 @router.put("/llm/{provider_id}")
 async def update_llm(provider_id: str, provider: LLMProvider, _admin=Depends(require_admin)):
+    from app.core.vendors import normalize_provider
+
     mgr = get_config_manager()
     data = mgr.get("llm_providers.json")
     providers = data.get("providers", [])
@@ -184,10 +332,12 @@ async def update_llm(provider_id: str, provider: LLMProvider, _admin=Depends(req
     if provider.is_default:
         for p in providers:
             p["is_default"] = False
-    providers[idx] = provider.model_dump()
+    payload = normalize_provider(provider.model_dump())
+    payload["id"] = provider_id  # 编辑时 id 不可变
+    providers[idx] = payload
     data["providers"] = providers
     mgr.save("llm_providers.json", data)
-    return {"ok": True}
+    return {"ok": True, "id": provider_id}
 
 
 @router.delete("/llm/{provider_id}")
@@ -214,19 +364,57 @@ def _skill_installed(skill_id: str) -> bool:
     return (_SKILLS_DIR / skill_id).is_dir()
 
 
+@router.get("/capabilities", summary="能力目录（输入框与配置中心共用）")
+async def get_capabilities(mode: str | None = None, user: dict = Depends(get_current_user)):
+    """Skill / MCP / 输入模板 / 引用源的统一清单。
+
+    与配置中心同源（`configs/*.json`），供输入框「功能应用」「@ 选择器」
+    读取；普通用户可调用（只返回可用能力，不含密钥）。
+    """
+    from app.core.capabilities import list_capabilities
+    from app.core.preferences import overlay_user_enabled
+
+    data = list_capabilities(mode)
+    # 叠加个人启用态：输入框只展示「全局启用 ∩ 个人启用」的能力
+    user_name = str(user.get("user_name") or "")
+    data["skills"] = await overlay_user_enabled(data.get("skills") or [], user_name, "skill")
+    data["mcp_servers"] = await overlay_user_enabled(data.get("mcp_servers") or [], user_name, "mcp")
+    # 插件子代理与斜杠命令：输入框 `@Agent` / `/` 面板的数据源
+    try:
+        from app.core.plugins import enabled_agent_specs, list_commands
+
+        agents = [
+            {"kind": "agent", "id": a["id"], "name": a.get("name") or a["id"],
+             "description": a.get("description") or "", "plugin": a.get("plugin")}
+            for a in enabled_agent_specs()
+        ]
+        data["agents"] = await overlay_user_enabled(agents, user_name, "agent")
+        data["commands"] = list_commands()
+    except Exception as exc:  # noqa: BLE001 —— 插件异常不影响能力目录
+        log.warning("[config] 插件能力读取失败: %s", exc)
+        data.setdefault("agents", [])
+        data.setdefault("commands", [])
+    data["user"] = {"user_name": user.get("user_name"), "user_type": user.get("user_type")}
+    return data
+
+
 @router.get("/skills")
-async def list_skills(_admin=Depends(require_admin)):
-    """列出全部技能，folder 类型的 installed 状态按磁盘实时计算"""
-    mgr = get_config_manager()
-    result = []
-    for s in mgr.skills:
-        item = dict(s)
-        if item.get("type") == "folder":
-            item["installed"] = _skill_installed(item["id"])
-        else:
-            item["installed"] = True
-        result.append(item)
-    return {"skills": result}
+async def list_skills(user: dict = Depends(get_current_user)):
+    """技能列表（2026-10-22：三源合并，普通用户也可读）。
+
+    来源：`configs/skills.json` + `app/skills/skills/*/SKILL.md` +
+    `app/skills/catalog/*`。此前只读 configs，导致磁盘技能（如 wechat-notify）
+    完全不可见。写操作仍要求管理员（见下方接口）。
+    """
+    from app.core.skills_registry import list_skills as _registry_skills
+    from app.core.preferences import overlay_user_enabled
+
+    rows = await overlay_user_enabled(
+        _registry_skills(),
+        user_name=str(user.get("user_name") or ""),
+        kind="skill",
+    )
+    return {"skills": rows}
 
 
 class SkillAction(BaseModel):

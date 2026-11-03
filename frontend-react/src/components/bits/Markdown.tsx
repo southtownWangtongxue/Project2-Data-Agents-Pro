@@ -17,6 +17,7 @@ import hljs from 'highlight.js/lib/core'
 import { format as formatSql } from 'sql-formatter'
 import Icon from '@/components/bits/Icon'
 import SpotlightCard from '@/components/bits/reactbits/SpotlightCard'
+import { normalizeMarkdownTables } from '@/sdk/markdownNormalize'
 import javascript from 'highlight.js/lib/languages/javascript'
 import typescript from 'highlight.js/lib/languages/typescript'
 import python from 'highlight.js/lib/languages/python'
@@ -157,8 +158,19 @@ const MD_COMPONENTS: Record<string, ComponentType<XComponentProps>> = {
     return <CodeBlock code={code} lang={lang} streamStatus={streamStatus} />
   },
   table: function MarkdownTable({ children }: XComponentProps) {
-    /* 表格外层横向滚动,防宽表撑破气泡 */
-    return <div className="md-table-wrap my-2 overflow-x-auto" style={{ border: '1px solid var(--border)', borderRadius: 10 }}>{children}</div>
+    /* 表格外层横向滚动,防宽表撑破气泡。
+       ⚠️ 必须显式渲染 <table>:XMarkdown 的 table 覆盖只给出子节点
+       (thead/tbody),少了 <table> 会变成匿名表格盒 —— CSS 选择器
+       `.md-table-wrap table` 全部失效(2026-10-19 实测:表头分层/
+       粘性表头/去竖线都不生效)。 */
+    return (
+      <div
+        className="md-table-wrap my-2 overflow-x-auto"
+        style={{ border: '1px solid var(--border)', borderRadius: 10 }}
+      >
+        <table>{children}</table>
+      </div>
+    )
   },
 }
 
@@ -175,10 +187,13 @@ export interface MarkdownProps {
 }
 
 export default function Markdown({ content, streaming, className }: MarkdownProps) {
+  /* 规范化小模型的表格语法瑕疵(分隔行粘连/表头缺首竖线),
+     否则 GFM 会整张表退化成纯文本(2026-10-19 实测) */
+  const normalized = useMemo(() => normalizeMarkdownTables(content), [content])
   return (
     <XMarkdown
       className={className}
-      content={content}
+      content={normalized}
       components={MD_COMPONENTS}
       streaming={streaming}
       openLinksInNewTab

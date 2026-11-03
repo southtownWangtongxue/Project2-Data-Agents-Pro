@@ -2,12 +2,17 @@
 知识库管理
 处理文档上传、解析、入库的完整流程
 """
+import hashlib
 import io
 import logging
+from datetime import datetime, timezone
 from typing import Optional
 
+from sqlalchemy.ext.asyncio import AsyncSession
+
 from app.core.config import settings
-from app.rag.embeddings import embed_and_store
+from app.models.knowledge import KbDocument, KbSpace
+from app.rag.embeddings import delete_document_chunks, embed_and_store, store_chunks
 from app.rag.retriever import get_collection_info
 
 logger = logging.getLogger(__name__)
@@ -75,6 +80,74 @@ async def upload_document(
         "chunks": chunks_count,
         "filename": filename,
         "message": f"成功入库 {chunks_count} 个文档片段",
+    }
+
+
+async def upload_document_to_space(
+    db: AsyncSession,
+    *,
+    space: KbSpace,
+    file_content: bytes,
+    filename: str,
+    actor: str,
+    collection_name: str | None = None,
+) -> dict:
+    """上传到知识空间（个人/团队），写入 v2 collection 的 uploads 版本。"""
+    text = _extract_text(file_content, filename)
+    if not text.strip():
+        return {"status": "error", "chunks": 0, "message": "无法从文件中提取文本内容"}
+    content_hash = hashlib.sha256(file_content).hexdigest()
+    doc_id = hashlib.sha256(f"{space.id}:{filename}".encode("utf-8")).hexdigest()[:32]
+    used_collection = collection_name or settings.KNOWLEDGE_COLLECTION_NAME
+
+    delete_document_chunks(space.id, doc_id, used_collection)
+    from app.rag.embeddings import chunk_text
+
+    chunks = chunk_text(text)
+    payload = []
+    for idx, chunk in enumerate(chunks):
+        payload.append({
+            "content": chunk,
+            "space_id": space.id,
+            "doc_id": doc_id,
+            "status": "published",
+            "version": "uploads",
+            "metadata": {
+                "source_type": "upload",
+                "filename": filename,
+                "doc_id": doc_id,
+                "chunk_index": idx,
+                "content_hash": content_hash,
+                "space_id": space.id,
+                "version": "uploads",
+            },
+        })
+    stored = await store_chunks(payload, collection_name=used_collection)
+    if stored == 0:
+        return {"status": "error", "chunks": 0, "message": "向量入库失败"}
+
+    doc = await db.get(KbDocument, doc_id)
+    if doc is None:
+        doc = KbDocument(id=doc_id, space_id=space.id)
+        db.add(doc)
+    doc.source_type = "upload"
+    doc.source_uri = filename
+    doc.title = filename
+    doc.status = "published"
+    doc.version = "uploads"
+    doc.content_hash = content_hash
+    doc.published_by = actor
+    doc.published_at = datetime.utcnow()
+    doc.created_by = doc.created_by or actor
+    if not space.active_version:
+        space.active_version = "uploads"
+    await db.flush()
+    return {
+        "status": "success",
+        "chunks": stored,
+        "filename": filename,
+        "doc_id": doc_id,
+        "message": f"成功入库 {stored} 个文档片段",
     }
 
 

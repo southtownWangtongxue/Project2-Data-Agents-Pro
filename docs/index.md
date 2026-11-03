@@ -37,9 +37,15 @@ features:
   - icon: 🎛️
     title: 配置中心
     details: 模型、技能、MCP、审批策略在管理台统一配置；运行时 JSON 本地生成、不入库。
+  - icon: 📚
+    title: 知识库与 ACL
+    details: personal / team / org 空间 + viewer/editor/publisher/owner；OpenWiki GitOps 发布，回答带引用。
+  - icon: 🧱
+    title: SQL 资源护栏
+    details: 查询长度、超时、行数与输出字节上限；大结果集返回 truncated，保护进程与上下文。
   - icon: 🧩
     title: React 工作台
-    details: 当前前端在 frontend-react/（React 19 + Ant Design X）；Vue 版冻结于 frontend/。
+    details: 当前前端在 frontend-react/（React 18.3 + Ant Design X）；Vue 版冻结于 frontend/。
 ---
 
 ## 从这里开始

@@ -274,3 +274,20 @@ async def rate_limit_middleware(request: Request, call_next):
 4. **定期审查**：定期审查审批日志，发现异常访问模式
 5. **敏感数据不落盘**：查询缓存仅在 Redis 中存储，不持久化到磁盘
 6. **环境变量管理**：密码、API Key 等敏感信息通过 `.env` 管理，不提交到 Git
+
+---
+
+## SQL 资源护栏
+
+除读/写分类外，`run_sql` 还限制单次查询的资源占用：
+
+| 限制 | 行为 |
+|---|---|
+| SQL 为空 / 超过 200,000 字符 | `success=false` |
+| 超过 60 秒 | `success=false`，提示缩小范围 |
+| 超过 200 行 | 只返回前 200 行，`truncated=true` |
+| 输出 JSON 超过 1MB | 逐行回退，`truncated=true` |
+
+`execute_sql(..., max_rows=...)` 使用 `fetchmany`，避免一次把超大结果集读进内存；
+PostgreSQL 尽力设置 `SET LOCAL statement_timeout = 60000`。字段结构保持
+`success/sql/row_count/returned_rows/truncated/columns/rows/duration_ms/error` 不变。

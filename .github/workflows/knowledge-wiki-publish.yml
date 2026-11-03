@@ -1,0 +1,65 @@
+name: Publish Knowledge Wiki
+
+# PR：只校验已提交的 OpenWiki 产物。
+# push 到 data_agent_pro：校验后通过 publish-wiki/archive 上传发布，不依赖共享文件系统。
+on:
+  pull_request:
+    paths:
+      - "knowledge/**"
+      - "scripts/validate_openwiki.py"
+      - ".github/workflows/knowledge-wiki-publish.yml"
+  push:
+    branches:
+      - data_agent_pro
+    paths:
+      - "knowledge/**"
+      - "scripts/validate_openwiki.py"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: knowledge-publish-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Validate OpenWiki output
+        run: python scripts/validate_openwiki.py --root knowledge/data-platform/openwiki
+
+  publish:
+    needs: validate
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Package wiki
+        run: |
+          set -euo pipefail
+          cd knowledge/data-platform
+          zip -qr ../../openwiki-data-platform.zip openwiki
+
+      - name: Publish via service token
+        env:
+          KNOWLEDGE_API_URL: ${{ vars.KNOWLEDGE_API_URL }}
+          KNOWLEDGE_PUBLISH_TOKEN: ${{ secrets.KNOWLEDGE_PUBLISH_TOKEN }}
+        run: |
+          set -euo pipefail
+          : "${KNOWLEDGE_API_URL:?set repository variable KNOWLEDGE_API_URL}"
+          : "${KNOWLEDGE_PUBLISH_TOKEN:?set repository secret KNOWLEDGE_PUBLISH_TOKEN}"
+          VERSION="$(date -u +%Y%m%d%H%M)-${GITHUB_SHA::7}"
+          API_BASE="${KNOWLEDGE_API_URL%/}"
+          curl --fail --show-error --silent \
+            -X POST "$API_BASE/api/v1/knowledge/spaces/by-slug/data-platform/publish-wiki/archive" \
+            -H "X-Publish-Token: $KNOWLEDGE_PUBLISH_TOKEN" \
+            -F "version=$VERSION" \
+            -F "commit_sha=${GITHUB_SHA::7}" \
+            -F "archive=@openwiki-data-platform.zip"

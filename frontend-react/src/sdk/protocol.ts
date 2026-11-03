@@ -26,6 +26,9 @@ export const E = {
   /* usage：流末下发（done 之前），Token 用量 + 上下文三段构成（读数条三弹窗数据源）。
      计量数据非消息，store 层消费（与 title 同类），不进 reducer */
   USAGE: 'usage',
+  /* context_compressed：上下文两级压缩发生（裁剪工具结果 / 摘要历史）。
+     非消息事件，store 消费后由界面显示轻提示（协议只增） */
+  CONTEXT_COMPRESSED: 'context_compressed',
 } as const
 
 /** 后端推送的单条 SSE 事件(已 JSON 解析) */
@@ -66,6 +69,12 @@ export interface SSEEvent {
   todos?: { id: string; title: string; status: 'pending' | 'in_progress' | 'completed' }[]
   /* usage 事件附带(扁平结构,与后端 build_usage_event 对齐):Token 用量 +
      上下文构成（context 三段为服务端估算，estimated 标记） */
+  /* context_compressed 事件字段 */
+  stage?: 'trim_tools' | 'summarize' | string
+  before_tokens?: number
+  after_tokens?: number
+  max_tokens?: number
+  removed?: number
   input_tokens?: number
   output_tokens?: number
   cached_tokens?: number

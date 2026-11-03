@@ -153,12 +153,24 @@ async def embed_texts(texts: list[str]) -> list[list[float]]:
             api_key=settings.EMBEDDING_API_KEY,
             base_url=settings.EMBEDDING_BASE_URL,
         )
-        # OpenAI 兼容接口支持批量输入，直接传入文本列表
-        response = await client.embeddings.create(
-            model=settings.EMBEDDING_MODEL,
-            input=texts,
-        )
-        embeddings = [item.embedding for item in response.data]
+        # DashScope 对单请求文本数有上限；分批调用并保持原顺序。
+        batch_size = max(1, int(settings.EMBEDDING_BATCH_SIZE or 10))
+        embeddings: list[list[float]] = []
+        for start in range(0, len(texts), batch_size):
+            batch = texts[start:start + batch_size]
+            response = await client.embeddings.create(
+                model=settings.EMBEDDING_MODEL,
+                input=batch,
+            )
+            items = sorted(response.data, key=lambda item: getattr(item, "index", 0))
+            batch_embeddings = [item.embedding for item in items]
+            if len(batch_embeddings) != len(batch):
+                logger.warning(
+                    "embedding 返回数量不一致: 请求=%s 返回=%s",
+                    len(batch), len(batch_embeddings),
+                )
+                return []
+            embeddings.extend(batch_embeddings)
         dim = len(embeddings[0]) if embeddings else 0
         logger.info(f"成功向量化 {len(embeddings)} 条文本，维度={dim}")
         return embeddings
@@ -239,9 +251,141 @@ def _get_or_create_collection(collection_name: str, dim: int) -> Optional[Collec
 # ── 切分 → 向量化 → 入库 一体化流程 ───────────────────────────────────
 
 
+def _get_or_create_kb_collection(collection_name: str, dim: int) -> Optional[Collection]:
+    """v2 知识库 collection：增加权限/版本过滤所需的标量字段。"""
+    if not _ensure_milvus_connection():
+        return None
+    try:
+        if utility.has_collection(collection_name):
+            collection = Collection(collection_name)
+        else:
+            fields = [
+                FieldSchema(name="id", dtype=DataType.INT64, is_primary=True, auto_id=True),
+                FieldSchema(name="content", dtype=DataType.VARCHAR, max_length=65535),
+                FieldSchema(name="vector", dtype=DataType.FLOAT_VECTOR, dim=dim),
+                FieldSchema(name="metadata", dtype=DataType.JSON),
+                FieldSchema(name="space_id", dtype=DataType.VARCHAR, max_length=64),
+                FieldSchema(name="doc_id", dtype=DataType.VARCHAR, max_length=64),
+                FieldSchema(name="status", dtype=DataType.VARCHAR, max_length=16),
+                FieldSchema(name="version", dtype=DataType.VARCHAR, max_length=64),
+            ]
+            schema = CollectionSchema(fields, description="知识库 v2（空间/版本隔离）")
+            collection = Collection(collection_name, schema)
+            collection.create_index("vector", {
+                "metric_type": "COSINE",
+                "index_type": "IVF_FLAT",
+                "params": {"nlist": 128},
+            })
+            logger.info("创建 v2 collection '%s'，向量维度=%d", collection_name, dim)
+        collection.load()
+        return collection
+    except MilvusException as e:
+        logger.warning("v2 collection 操作失败: %s", e)
+        return None
+
+
+def _expr_quote(value: str) -> str:
+    return '"' + str(value).replace("\\", "\\\\").replace('"', '\\"') + '"'
+
+
+def delete_document_chunks(
+    space_id: str, doc_id: str, collection_name: str = "kb_chunks"
+) -> int:
+    """删除某文档旧向量（重新上传同一文件前清理）。"""
+    if not _MILVUS_AVAILABLE or not _ensure_milvus_connection():
+        return 0
+    try:
+        if not utility.has_collection(collection_name):
+            return 0
+        collection = Collection(collection_name)
+        result = collection.delete(
+            f"space_id == {_expr_quote(space_id)} and doc_id == {_expr_quote(doc_id)}"
+        )
+        collection.flush()
+        return int(getattr(result, "delete_count", 0) or 0)
+    except MilvusException as e:
+        logger.warning("清理文档旧向量失败: %s", e)
+        return 0
+
+
+def delete_version_chunks(
+    space_id: str, version: str, collection_name: str = "kb_chunks"
+) -> int:
+    """删除某空间/版本的旧向量（发布重试前清理）。失败返回 0。"""
+    if not _MILVUS_AVAILABLE or not _ensure_milvus_connection():
+        return 0
+    try:
+        if not utility.has_collection(collection_name):
+            return 0
+        collection = Collection(collection_name)
+        expr = (
+            f"space_id == {_expr_quote(space_id)} and version == {_expr_quote(version)}"
+        )
+        result = collection.delete(expr)
+        collection.flush()
+        count = int(getattr(result, "delete_count", 0) or 0)
+        logger.info("清理旧向量 space=%s version=%s count=%d", space_id, version, count)
+        return count
+    except MilvusException as e:
+        logger.warning("清理旧向量失败: %s", e)
+        return 0
+
+
+async def store_chunks(
+    chunks: list[dict],
+    collection_name: str = "kb_chunks",
+) -> int:
+    """把结构化 chunk 写入 v2 collection（含 space_id / doc_id / version）。
+
+    每个 chunk 至少包含：
+    - content: str
+    - space_id: str
+    - doc_id: str
+    - status: str
+    - version: str
+    - metadata: dict（可选）
+    """
+    if not chunks:
+        return 0
+    contents = [str(c.get("content") or "") for c in chunks]
+    valid = [(i, text) for i, text in enumerate(contents) if text.strip()]
+    if not valid:
+        return 0
+    embeddings = await embed_texts([text for _, text in valid])
+    if not embeddings or len(embeddings) != len(valid):
+        logger.warning("v2 chunk 向量化失败或数量不一致")
+        return 0
+
+    dim = len(embeddings[0])
+    collection = _get_or_create_kb_collection(collection_name, dim)
+    if collection is None:
+        return 0
+
+    kept = [chunks[i] for i, _ in valid]
+    data = [
+        [str(c.get("content") or "") for c in kept],
+        embeddings,
+        [c.get("metadata") or {} for c in kept],
+        [str(c.get("space_id") or "") for c in kept],
+        [str(c.get("doc_id") or "") for c in kept],
+        [str(c.get("status") or "published") for c in kept],
+        [str(c.get("version") or "") for c in kept],
+    ]
+    try:
+        insert_result = collection.insert(data)
+        collection.flush()
+        count = len(insert_result.primary_keys)
+        logger.info("v2 写入 %d 条 chunk 到 '%s'", count, collection_name)
+        return count
+    except MilvusException as e:
+        logger.warning("v2 写入 Milvus 失败: %s", e)
+        return 0
+
+
 async def embed_and_store(
         texts: list[str],
         collection_name: str = "knowledge_base",
+        metadatas: list[dict] | None = None,
 ) -> int:
     """
     文本切片 + 向量化 + Milvus 入库的完整流水线。
@@ -265,9 +409,13 @@ async def embed_and_store(
 
     # 1. 切分文本
     all_chunks: list[str] = []
-    for text in texts:
+    all_meta: list[dict] = []
+    for idx, text in enumerate(texts):
         chunks = chunk_text(text)
-        all_chunks.extend(chunks)
+        base = metadatas[idx] if metadatas and idx < len(metadatas) else {}
+        for cidx, chunk in enumerate(chunks):
+            all_chunks.append(chunk)
+            all_meta.append({**base, "chunk_index": cidx})
 
     if not all_chunks:
         logger.warning("文本切分后无有效内容")
@@ -295,7 +443,7 @@ async def embed_and_store(
         data = [
             all_chunks,  # content 字段
             embeddings,  # vector 字段
-            [{}] * len(all_chunks),  # metadata 字段（预留扩展）
+            all_meta,  # metadata 字段（来源/文件名/片段序号）
         ]
         insert_result = collection.insert(data)
         collection.flush()
