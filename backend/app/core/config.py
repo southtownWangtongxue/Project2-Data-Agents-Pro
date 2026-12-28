@@ -43,7 +43,7 @@ class Settings(BaseSettings):
     # 通过 EMBEDDING_BASE_URL + EMBEDDING_API_KEY 认证，模型维度由服务端决定。
     # EMBEDDING_API_KEY 未显式配置时，自动复用 DASHSCOPE_API_KEY，避免在 .env
     # 中重复保存同一把密钥。
-    EMBEDDING_MODEL: str = "qwen3.7-text-embedding-flash"
+    EMBEDDING_MODEL: str = "text-embedding-v3"
     EMBEDDING_API_KEY: str = ""
     EMBEDDING_BASE_URL: str = "https://dashscope.aliyuncs.com/compatible-mode/v1"
     # DashScope embedding 单请求文本数有上限，默认 10 条/批

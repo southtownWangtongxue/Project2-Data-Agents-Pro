@@ -488,9 +488,9 @@ async def publish_space_wiki_archive_by_slug(
         raise HTTPException(404, "知识空间不存在")
     access = await require_space_role(db, space.id, user, "publisher")
 
-    work_root = Path(settings.KNOWLEDGE_WIKI_ROOT).expanduser().resolve() / ".uploads"
-    work_root.mkdir(parents=True, exist_ok=True)
-    temp_dir = work_root / f"publish-{uuid4().hex}"
+    import tempfile
+
+    temp_dir = Path(tempfile.mkdtemp(prefix=f"openwiki-{slug}-"))
     try:
         data = await archive.read()
         wiki_root = _extract_wiki_archive(data, temp_dir)
