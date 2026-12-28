@@ -1,0 +1,168 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:ddfc6289dd60da08ad79753146485724fab1c44b94886f8819eded7ed7f67dc5",
+  "claims": [
+    {
+      "id": "claim_7477f5b46c74438b92f9c06a168ca6b5",
+      "statement": "`.github/workflows/openwiki-update.yml` 由每日 UTC 08:00 的 `schedule` cron 与 `workflow_dispatch` 触发，并以 `contents: write`、`pull-requests: write` 作为工作流级权限的最小集合，不接触业务系统账号或管理员 JWT。",
+      "evidence": [
+        {
+          "resource": "repo://.github/workflows/openwiki-update.yml#L3-L10",
+          "version": "repo-lines-v1:sha256:93ca2da0784da6a240c06dd9c7978af1d1ef0d2fc3b690d5450837641e49ad3c:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZTk2ZGM0ODE0OWY1YTgzZDFlZDZkYmIzOWJiYzdlMmI5MDJhYTNkMzRkNmJkNWFlNGIyOTFiNjhkZjBjYTc5YSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMTc0M2EyYTJmYjgyZWFlZDI0ODhlMjg2NGQ0MjNiZWI1MDA2MWRkNDIzZDgwYjg3MjFkM2JhZTVhNjQ3YTdmNiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjIsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYzViMWYyNGU2MTgwNWVlMWE5YmM3ODA0N2UxZTRiM2Q4NjE1N2Q2ZTM3ZDhhYzBiY2JlYmQ1ZTY1ZTVlZjFhYSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiY2JhNWFmZmQ4MjMxYzBlODFiYmNkNDIxNTRhMWNjOTBlODZlZmY2NjM1NWMwNDhjZTU1YjMyMzdiZGFjM2ExZCJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_f2e1dd24f79c42cb9d231ec43bd93c62",
+      "statement": "checkout 步骤必须使用 `fetch-depth: 0`：`openwiki code --update` 需要将 HEAD 与上次已文档化的 commit 做 diff，浅克隆会隐藏该 commit 使更新在空变更摘要上运行。",
+      "evidence": [
+        {
+          "resource": "repo://.github/workflows/openwiki-update.yml#L16-L22",
+          "version": "repo-lines-v1:sha256:5f513af748b362994b00e41cc2ab8ac7880f4f9a4ac3fb63f49be6f3f2680e8b:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZDVkNmNmN2Q0MjhjYTgxMTVmYzRiYWJiNjgwNzM5MDIzMzI3YTdhOWQ5MTYzZjcwNmEyNzY4N2RkNTE2ZjM5OSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZTMwOTc1YzdlMjBlYmE4ODU3ZWZkMzFlNjJiNjY1Zjc4N2U1MTY0MTk1MWE2NjA3ODlmYmE5MzNhNjM0NzIxNSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZWM1YTg5Mjc3MGFlNGY1MzMzZmQ3YzllMTJlMGE2YmM0NWIyNmI1YmI3NzUzZTAzOWRmOGVkNDljOTdiOTYwNyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiN2VmMTZlM2M4YjU0ZTJiMjA0ODE5NmFiYjRjZDgwZDIyYTUwOGVjZDYwNzQ2MTI0YTJlYTJkY2MzNDE3OTlkMSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_5afd7c631d184af88cb88989ad5f5a2a",
+      "statement": "工作流在 Node 22 上全局安装钉死版本的 `openwiki@0.7.2`，并附带可选的 `mermaid` 与 `jsdom` 以对 Mermaid 图做高保真校验；移除这两个可选依赖会使解析失败的图失去校验能力。",
+      "evidence": [
+        {
+          "resource": "repo://.github/workflows/openwiki-update.yml#L24-L31",
+          "version": "repo-lines-v1:sha256:8a44f6452fb5e1461e01e669896de760859226ddf9e37e7f7944ad3cbbdf83a6:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMzZkNzEwYTE3NjI4OTVjZDRjOTNjNmEyYTI5ZTYyOTI0ZDZmNzMwZDk1ZTJhZDE3N2NhNTA0OGViNTY5YzlhYSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNzAxNTNiZmJmMGU0MWRiNTdhZGU1ODIwOTRkMGVjZmVlYzMxZjA4ZTIyMjk3ODRkMGUxNTE0MzZlZGE2MjA4ZSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYWFkNWVjYjk0MjUwZmU2MWNhYmFhMmJlNDMwZjIyNzZhODE5YzU5ZTAwMWY3M2YwYjc1MWVmYzVlOTIwZmNhMiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOTM3NjlkMjkyYWFhMDBjMmQzZDAyNzBkZmM5MjIzODZhMGRlNGRhMzhjOTA3MDA1NThlYjIzMmI4ZGIyYjdiNyJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_82952f08fb724ca3b6966ecb270faef4",
+      "statement": "生成步骤通过环境变量注入 provider 与模型配置：`OPENWIKI_PROVIDER=openai-compatible`、`OPENWIKI_MODEL_ID=deepseek-chat`、密钥取自仓库 secret `OPENAI_COMPATIBLE_API_KEY`、网关地址取自仓库 var `OPENAI_COMPATIBLE_BASE_URL`。",
+      "evidence": [
+        {
+          "resource": "repo://.github/workflows/openwiki-update.yml#L33-L41",
+          "version": "repo-lines-v1:sha256:b41f88676314dcaf8497962c66fed92acec54f72295007f8f00d3beebb5e649e:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNzBlOGY5ZmE0MGU3YmQwNDk5ZDFjMGQ4M2ZkNzU4YWE4NWIzMDg0MmRiZDYxZjBlYTZiN2FlMTBlZmVjNzZkMCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNWRlMGYwNDZhMDkyODFmZjM0MWI1YTkwNTIwYzhlMTJmZWQ5ZTVkZDk5MjA0MDk5ODBkYjY4MDVhZGIxMjM5OSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOGI0NGNlODIyZjMwNjgxOWNmZDhjYWYyNGY1YjkwNWJkYWU0NTRiYWVhZGUxMWRlMzdkNjc0YzM3YzdjMTljZiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMzUzMzQ2OWIyODgwMmUzMzczODBlNGQ4OTJjZDEyNmIyZDQ0NGJmMGRmYWEyNzAyMTIxNTM0ZGJlM2JmYmEzZiJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_c98f448a506343e1b9b04f1b7b3e48b4",
+      "statement": "LangSmith 连接器的 code 模式拉取依赖独立的仓库 secret `OPENWIKI_LANGSMITH_API_KEY`，多 workspace 场景下的扩展方式是追加 `OPENWIKI_LANGSMITH_API_KEY_2`、`_3` 等 secret 与对应 env 条目。",
+      "evidence": [
+        {
+          "resource": "repo://.github/workflows/openwiki-update.yml#L42-L45",
+          "version": "repo-lines-v1:sha256:d3754feb6888ae4d0a5146c87b3cc98b2fbdf7f361e73f2d3296c844c0f6d6df:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZTA5NTM5NzI3YjVlYTcwODU0YmMxMmRiZDBlZjJjNmM1OWQyYzcxZGZhY2ZhMjM0MDA5MTI1ZTI5ZDdiNTg4NiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMWQ1Yzc0YTVlNmFkNzQ3ZDhkZDU2NGNjODkzNmIzYTQ5ZWNhNTE2ZDcxYjQ5YTgxY2Y2MDQ5MjAzYWQyMmQxYiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNTBiNDUwN2E1MDk2Njg1NmE1NWM3ODA5ZDMyMmIxNGI4YTBjZjZmMGRmYmYxNmE5MDI1ZjNlMjc3ZTJmNjU5ZSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNzdkZDc1YzRhMjU1NWMxNjdjY2NkNjUxYmZiNTgxNjMxY2IwMTI1OWUyMTFlZmExZDNiNDQ1ZDRjOGYwMTcyNCJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_446df0c3de7f408ea36c6d23fb333116",
+      "statement": "`LANGSMITH_API_KEY`、`LANGCHAIN_PROJECT=openwiki`、`LANGCHAIN_TRACING_V2=true` 是可选配置，仅用于把本次 OpenWiki 运行 trace 到 LangSmith，与生成内容无关。",
+      "evidence": [
+        {
+          "resource": "repo://.github/workflows/openwiki-update.yml#L46-L49",
+          "version": "repo-lines-v1:sha256:fad5b44f37a6f705b2a4abf97493320b07312107ffec1fe5ebd3966f4235dc2e:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMzQzYTRmODgxNWExY2UwZTA0YjA0ZWM4OTc3MGY0ZTc1YjVlM2Y0NzVjNGEwN2EzMWJmMGE3YWMyMGU3NmNjNiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYjhmOGI4MDI3NDFhZmM3ZmIzODQwZmVjZGM0M2Q3ZjhlNDAyM2JiZmNiNWI3ZWM2NWVlMDg4Nzk4ZDg1MTcxMyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYWQxNTU4ZGU1OWY2NjM5NDg4OThlYjRmMmJkNWQwNTY5MjVmOGZjMWNlNTIwNWU3OWIzOGZmNjZiMDliNTYwYSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNTRlNzk0ZGRmMzJhM2UyZGFhYWQ4ODI2MzEzYzI0ZjRlNGNkYTZmNjFhYmY0MTdlNDg5YmUzOWQ1Yjk4YTU1OSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_0639511241ec4addb1b1d656cf4cf664",
+      "statement": "`openwiki/.run.json` 是临时运行态文件，工作流用一个无成功前置条件、带 `if: ${{ !cancelled() }}` 的步骤将其删除，因此即使生成失败它也不会被提交进 PR。",
+      "evidence": [
+        {
+          "resource": "repo://.github/workflows/openwiki-update.yml#L51-L53",
+          "version": "repo-lines-v1:sha256:9a839067f47beb1ca08c710b71e598b0402cc1fd184fbaffb0641be925ef8a7a:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYzc5Yzg4MGY2MmQ0MjI1MzhiY2E4NGNiNTVlY2U4ZmUxMGU5NjU4YjA2MTExNWMzZmFiY2RjN2IzYmVjZjQ0NSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYzg2ZTgzZTdmOTYxYjVhN2NhZDhlZWZmZDZhM2Y0MWY4NTczZjBiZWRhODQxZGQyM2YyOTZjNTc5NGVhNGJjNiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZDE5MTM3MzI1ODJjM2U2MDM1OTA3ODZjODY4MzY5NTFmZjM1ZTliMmQwZjhkMzEwNjdkNGY0Yzg3NDNkYjJhYiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTJhMDEwZGE3MWU2MGZhNjQyYTVmYzhkMTZhOGY2MDZiMTVmNzU5YjIzM2Y4ODU1MDg3ZWU2ODQ2MjRmZTVkZiJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_10146480224349048655ee27527df9fe",
+      "statement": "更新 PR 的提交范围由动态 `add-paths` 决定，只包含 `openwiki`、`AGENTS.md`、工作流自身以及存在时的 `CLAUDE.md`；`CLAUDE.md` 必须先做存在性判断，否则 `git add` 会失败并暂存不到任何路径。",
+      "evidence": [
+        {
+          "resource": "repo://.github/workflows/openwiki-update.yml#L55-L63",
+          "version": "repo-lines-v1:sha256:6afcfdf3625a6dcc3b0d241b34e0a49deee4a6d7318d0aed202e37dcbb36e1d9:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZDQ1NWJiN2MxZGU3ZTNlMDUyZWViYjkwOTA5NjBmOTZjMDJkMjdlNzljMGVhNmE5NzIzMjkxYWU0ZjJmYjFlZCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNjk2N2MzNzM4ZjA2YjkwZDA2MDE1YTRkNjI2NGQ1MjA5MTRmOGNkM2QxMzRhMDVhNTE3MDg2NmU0ZjEzOTNkMCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNWZlNWNhN2ZiYmQxOTlhNmFkODJkZTUyZjRlYTY0MzE4NWY2MzUwYTgwYmE1MmQ1YWQ3ZWVhMzI1Njc3NTBjNiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOGRlZWVlZTNlMTIwZDlkMTA0Yjc2ZTVjNzFhNjIyNmU0NWMwOTM1Y2I1YzZmMjUxMjJlNTI1N2ZiMWMzODI0MiJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_819bd56124174912a5bebc7f2db7444e",
+      "statement": "更新 PR 固定使用分支 `openwiki/update`、标题与提交信息 `docs: update OpenWiki`，后续定时运行会复用同一分支追加提交而非新建分支。",
+      "evidence": [
+        {
+          "resource": "repo://.github/workflows/openwiki-update.yml#L65-L73",
+          "version": "repo-lines-v1:sha256:e4f0c376295a0ab27415fbd9ed19def5186a7b603927304b523fd75ee9b15f04:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNDFjZmY0YWQzM2JhOTFiMTQ4ZTFiMWI4MjkwYjhmZmYyN2IyMDNmYWJmZWU1ODcwMjgyZGUzNjczODNiMWJlMiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNGRhNDE2NjQ5MGIxNzI5YjVlY2JmYWZiZGUyZjViYWIwOWQyZjdlZWZlNDRkZDVlZmQwNmRmZTIwNWJiNjFhNyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMGJlMWFkYWRhMTdhZTJmNGYzZDhkNDc5N2RiMzZkNTI2NzU4YmY0OWE4YzRhNzQ5ODk4NjRhNDNjY2IxOGUxNSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZGQ4OWRkZTY2ODA4NTU2NGZiZGRjMWJkNzczMDEwYzI0Y2FkZWI5NWJjNDZlNzExMGIzMTk3Y2RiYmE3Y2RmOCJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_832d9b3f1f684de78156d5a6886af0ad",
+      "statement": "`openwiki code --update --print` 步骤带 `continue-on-error: true`，而清理、路径计算与创建 PR 步骤带 `if: ${{ !cancelled() }}`，因此生成失败前已完成的页面仍会被提交进 PR；PR 正文写入 `OpenWiki result` 并声明失败时有意只保留部分生成结果，以便合并后成为下次定时运行的基线。",
+      "evidence": [
+        {
+          "resource": "repo://.github/workflows/openwiki-update.yml#L33-L36",
+          "version": "repo-lines-v1:sha256:d58ef5f498c02b45776d67452c92ddb307313815a56beddaf62b0c62e897fa58:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNzBlOGY5ZmE0MGU3YmQwNDk5ZDFjMGQ4M2ZkNzU4YWE4NWIzMDg0MmRiZDYxZjBlYTZiN2FlMTBlZmVjNzZkMCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOTQxYzYwZDgzNTk3Yzc2Y2NhNjk2YWFjNzRkZmI3YWM1ZGMzMzYyZmU2NTFmOGNhYjVhMzA0OTk2MzAxN2Q0MyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOGI0NGNlODIyZjMwNjgxOWNmZDhjYWYyNGY1YjkwNWJkYWU0NTRiYWVhZGUxMWRlMzdkNjc0YzM3YzdjMTljZiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYmY3ZTQ2ODM3NDgxNGViZTgxZmFjOTBlMDY2NWNhOTBkMzg3MTliNTE0ZmMyZjFlYTEzOWM2MjkwZjA1N2M4NCJ9"
+        },
+        {
+          "resource": "repo://.github/workflows/openwiki-update.yml#L74-L81",
+          "version": "repo-lines-v1:sha256:0f10276dfdd170fda11d4a1f25f215ddc0499e2966eb628a3e975dcac7aa7dc9:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYzU5NDE1NWJkYWViODAwYWUxNzM0YWMwNWRkYTYxNDJhMjQwYTA0ZjFlZDkxM2MyZTZlOTljMGIxNGZjOWZlMSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYzM2MTc4MTViZjljMGVkZDgyNGExZWY0NzA4Yjg1ODJmZGM3YjcxOTk1ZTlmOWE4YmRjODhmYjRiZGMxNGRkMCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOGQ1OWZlYmVkNTNiODhlZDFmZDcxMjM3ZWUxZDkyNjVmMGRiODZiYzU4YzAyNTJjMTE1MmUyMWY3N2E1NTc4YiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNzI3ZDllYTYwYzNlMGYzNTEwN2ZiYTlhOGFmNjU4NGI1Yzc5NDU0MTBhNGZlODM4YzQzZmUzNGMxZDUzMGNjNyJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_a1ade02427ca4cf49e844968fceaf5fd",
+      "statement": "失败最终不会被告警吞掉：工作流末尾在 `steps.openwiki.outcome == 'failure'` 时执行 `exit 1`，把 job 标记为失败，因此 PR 存在不等于生成成功。",
+      "evidence": [
+        {
+          "resource": "repo://.github/workflows/openwiki-update.yml#L87-L89",
+          "version": "repo-lines-v1:sha256:fd6f0cbd8d9f20e4111509ed1d7e17265ef0726a5b025ee59f6b717d085a3a96:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMjA1ODRhOTc2NjVmNWNlZDg5ODlhNTBkMzI0M2Y4NjAyNDkyZmYxNzczNTdkODYxYzRmNzZkYTg1MjQ3ZTUzYiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMzY3MThmMDY3YjVlNWMxZjA5OTFhNmU3NDcyNmZlMmEyM2QyNjQzNDVlMDhlNGVhZDA0ZmFmNzNjMjdlZDQ0MyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMDAzYjQ0NmY1ODYwZjAwYTY0ZTNhOGY4NjljMmZkYjQyOTJjZGEzMDc5YzQyODgwYmYzOTU1NjYzYjBiNzg4OSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjAsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_269096f2576c4990891ff919b3d0c865",
+      "statement": "PR 创建后会以 Actions notice 注解形式把 `pull-request-url` 输出到工作流日志，便于从运行时序日志直接打开 PR。",
+      "evidence": [
+        {
+          "resource": "repo://.github/workflows/openwiki-update.yml#L83-L85",
+          "version": "repo-lines-v1:sha256:bd23e201e99c50427fbb23121125ef62ccaa1870f39dedeb218f45d458d6e77c:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNTI1OGZmNWRjYTQ0Mzk4NjAyMmQ2NWU2MGQwYmZjOWFkZTk2NWRlYzYyZDU3NmIyY2Y5YzUwYmY0NWI3NTRjMCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiODY5NmIxYTdkMjgzMzEwODA1YjJlYjAzNWI3YzQ5ZDllZmY0Nzc4MjFmOGU5NmE2ODBlNWViYzNlY2QzYjQxMyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMTY2ZmRkZmJlZmI5NDJlN2I4MzEwNGY0MjQ3MzIzN2U4ODZjMzUxYjc1MmJjMTg4OTE3NGYzNDUzY2ZkZGUzYSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMjRhNDVkNzIzN2RiZDQ2NWRjNzYyNzQ1NWYzODU5ZWE2NGY3MTAyNjU0M2RkMTdiZjY3Nzc4OTE5NDJkNWNjMyJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_d4d9a74efe22473db056991a3a35abd7",
+      "statement": "`AGENTS.md` 把 `openwiki/` 定义为可选的 just-in-time 上下文而非必需启动阅读：任务开始时不得枚举或预加载 wiki，仅在用户要求、架构/依赖行为影响任务或读源码后仍有重要不确定性时检索，且源码与测试始终是权威。",
+      "evidence": [
+        {
+          "resource": "repo://AGENTS.md#L5-L12",
+          "version": "repo-lines-v1:sha256:ffc5c7537a18c67df95992bba47a5546a374378f91e173d35dae7ca595935cab:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMWRiNDYwNjYwZjRkNTBhMjVhY2E3Nzk2MTAwMmQzOTcwNWM2NDZkYzI2YThiZmE2NmFlNmY2OTA5NTljNjk1MSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYmNiMzA1ZGNiMTRkY2I0MTUzZTFhM2YyNTk0NjVjZWFkYWRjOWIwNDRhNzkzZGE0MjdkMmM0M2QzYTA5ZDQ5MSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMWFmYjk2MDZmNWIwZDhmNjM0YjI2MDM3OGQ2ZWNlMjUzYjVjMTQ0N2E5YmYxZDA0OTM0OTQ0MGE4YjVlYmYwOSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNjU1MjQ4YjYyZjU1MmY2Y2I2ZjcxMTA5YzgzY2E0OWZlOTU1MmU5NjYyYTBhZmNjZTdjNjY5YTJiYmEwZWMwYSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_87b51015a99d431d9459d1a1aae898cc",
+      "statement": "`AGENTS.md` 规定不得手工编辑生成的 OpenWiki 页面，应改为修改源码/文档让 OpenWiki 重新生成，因为定时工作流会刷新 wiki。",
+      "evidence": [
+        {
+          "resource": "repo://AGENTS.md#L14-L14",
+          "version": "repo-lines-v1:sha256:ab53953bfb72c1262bbae2eaca72cabf1af49927a0bba1157b2d5bdb285c4bd2:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYWI1Mzk1M2JmYjcyYzEyNjJiYmFlMmVhY2E3MmNhYmYxYWY0OTkyN2EwYmJhMTE1N2IyZDViZGIyODVjNGJkMiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYWI1Mzk1M2JmYjcyYzEyNjJiYmFlMmVhY2E3MmNhYmYxYWY0OTkyN2EwYmJhMTE1N2IyZDViZGIyODVjNGJkMiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNjZjYjMwYThmOTQ4MTMxNDkwODJmM2RjYjkxOWRiMTJmMjIwYjMxYTI5NWZiZWU5NTM1MWNmOGYxNGJhZGEyZSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjIsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMzA4OWRmOTNmOGJhNTdhNGRkYmZkOGYwMTM5NjJjMzk3OGNlNGRiNjgxOTljNGRhNjY2NjQ5YjA5OTZjZWRhOSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_7bdd98b33d434e28bd09f8e40fd28033",
+      "statement": "本仓库的 `architecture.md` 与 `sop.md` 把 OpenWiki 描述为 Node 22 上的 CI 生成侧组件，其产物 `openwiki/` 经 PR 合并后才进入发布 API 与 Ingest 链路。",
+      "evidence": [
+        {
+          "resource": "repo://architecture.md#L5-L19",
+          "version": "repo-lines-v1:sha256:4f9e8588d49a718f59e19592fb582b12453678c0d9334ebe849b3a74557c6bde:eyJzZWxlY3RlZExpbmVDb3VudCI6MTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ2ZjFmYTdiNTczMzdhZmJiNjY3NTRmMmVkMWU3ZWI3YzFhZmI4MzBlOWVmZWY1MGIzMzgxMDViZjk0OGJhYzYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ3YzA2YzU2MWQ1YzMyNzM0MzY4NTI2OGE0NmIzMzkxZjM5OThlZWU4OTBkMmJlNTFmMGQyMWNjNGE1M2FlNmQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjVkNTViMTUwOTY1ZjNiMDQzODY5ZDQzZWQ0YTc5ZGQ3ODViMTA3ZTZjNjVhZDc5ZjRiYWE4NzBiN2IxYzA4NTAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjczNWViNjQ1NTM2MDEzNDI1MDAwODA0ZmM4NTNjNTg2MWFkNWU5ZDE2ZWU3NjBkNmNiZjk2OWZmNTA0ZTkzMjQifQ"
+        },
+        {
+          "resource": "repo://sop.md#L16-L27",
+          "version": "repo-lines-v1:sha256:d69469e862749c41909c1a95e66a40d4e5cce69124d1995e5ec987d0062ff85c:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM5MzNkN2QyNmQ4NzMxOTRhZWIyMTBhNjk3YzFkMzNhZmE5MTUyZjNmNzQ2MDc2ZTQ5MjI1ODhkYTM1MTNmZGYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImEyZjcxZmY1NDVlMDc0N2U5NWVlZTA2YjNmYzYyZmVhM2IzZGFmMGZhYjEzZTE4N2U5NDhmNmI1MWYxY2ZkMGQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjhjMmY5YTczN2VjOTVmNDA1NzZlNjIwOTMxYjQ2NjA1MTE5YTgwZGY4ZDRjOWE4MjdlMDI2ODZiYzI4YzI0ZmIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjQ0NGFhOTgyMzUxMmEyMDA5NGQ2MjY1YmNkZjhkMzJiZTA2N2M3M2JhOWE0MzBjMzg1NTU2MTg0MjVkMmMwYzgifQ"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.7.2",
+    "at": "2026-12-28T03:07:14.186Z"
+  }
+}
