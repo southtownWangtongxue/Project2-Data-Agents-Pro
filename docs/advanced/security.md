@@ -1,6 +1,6 @@
 # 安全机制与审批流
 
-> **状态**：现行 · **最后核对**：2026-11-12
+> **状态**：现行 · **最后核对**：2026-12-28
 > **核对依据**：`backend/app/agents/security.py`、`harness/sql_gate.py`、`harness/sql_gate_middleware.py`、`core/approval_policy.py`、`api/v1/approve.py`、`harness/tools/data_tools.py`。
 > 本文只描述**代码里真实存在**的控制；未接线的能力会明确标注为缺口。
 
@@ -93,11 +93,13 @@ run_sql 调用
 | 决策 | 行为 |
 |---|---|
 | `approve` | 原 SQL 执行 |
-| `edit` | 用 `edited_sql` 替换后执行 |
+| `edit` | 用 `edited_sql` 替换；重新分类且未风险升级后才执行 |
 | `reject` | 返回拒绝原因给模型，SQL 不执行 |
 | 畸形 resume 值 | 按拒绝处理，不在安全核心抛异常 |
 
 Schema 层双保险：`approve` / `reject` 携带 `edited_sql` 会被拒绝（422）；`edit` 不带 `edited_sql` 也会被拒绝。因此审批回传通道**无法夹带任意 SQL**。
+
+编辑后的 SQL 在中间件中重新调用 `classify_sql()`：分类异常按拒绝处理；按 `read < dml < ddl < admin` 判断风险升级时，不沿用原审批，模型需以新请求重新走审批。同级或降低风险仍要经过 `run_sql` 的资源护栏。管理员审批不替代表/行/列数据权限（该权限当前尚未接线）。
 
 ### 6.3 同进程约束（重要）
 
@@ -119,7 +121,7 @@ Schema 层双保险：`approve` / `reject` 携带 `edited_sql` 会被拒绝（42
 | 返回超过 200 行 | 只返回前 200 行，`truncated=true` |
 | 输出 JSON 超过 1MB | 逐行回退，`truncated=true` |
 
-实现上使用 `fetchmany(MAX_ROWS + 1)`，避免超大结果集一次性读入内存；PostgreSQL 尽力设置 `SET LOCAL statement_timeout = 60000`。返回字段保持：
+实现上使用 `fetchmany(MAX_ROWS + 1)`，避免超大结果集一次性读入内存；PostgreSQL 尽力设置 `SET LOCAL statement_timeout = 60000`。返回前会在行副本上调用 `mask_sensitive_data()`，对手机号、身份证号和邮箱模式打码；不修改执行器返回的原始行对象。该按值正则脱敏不是完整的表/行/列权限控制。返回字段保持：
 
 ```text
 success / sql / row_count / returned_rows / truncated /
@@ -134,13 +136,14 @@ columns / rows / duration_ms / error
 | 知识库发布 / 回滚 / 成员 / 文档 | `kb_audit` |
 | SQL 闸门决策 | 服务端日志 `[SqlGate]` |
 
-审批审计写失败只告警，不阻断审批主流程。
+审批审计写失败只告警，不阻断审批主流程。审批审计中的 `edit` 表示“已受理的修改决策”，是否实际执行以后续工具结果为准。数据库引擎初始化日志不输出连接串；工具流水线、MCP 调用和 `run_sql` 日志中的字符串参数/SQL/错误只记录长度和 SHA-256 短摘要，敏感键名（密码、令牌、密钥、凭证、Cookie、DSN 等）直接替换为 `[redacted]`，工具异常日志只记录异常类型。返回给模型的错误详情不写入上述日志。
 
 ## 9. 已知缺口（不要当成已实现）
 
 | 缺口 | 现状 | 影响 |
 |---|---|---|
-| 结果脱敏未接线 | `mask_sensitive_data()` 存在于 `agents/security.py`，但 Harness `run_sql` **没有调用** | 查询结果中的手机号/身份证/邮箱不会被自动打码 |
+| 数据表/行/列权限未接线 | 查询仍使用全局数据库连接和权限 | 需要服务端身份与 AST/受控视图策略，不能只靠脱敏或审批 |
+| 脱敏范围有限 | 当前只按字符串模式识别手机号、身份证和邮箱 | 其他敏感字段需显式规则，且非字符串类型需专门处理 |
 | HITL 多进程 | waiter 是进程内字典 | 扩容前必须改造 |
 | 写操作实际不可达 | SOP 极强，模型通常拒绝生成写 SQL（历史验证） | 审批卡在真实模型下很少触发；属“过度安全”，不是漏洞 |
 | legacy 路径 | `graph/` 仍有独立安全节点 | 只用于 `HARNESS_MODE=off` 回退 |

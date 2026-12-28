@@ -88,9 +88,8 @@ def _build_decision(body: ApproveRequest) -> dict:
     只有走「approved 假 + edited_sql」分支才能命中替换逻辑；approve/reject
     的决策里永远没有 edited_sql 字段（双保险的运行时层）。
 
-    信任边界说明：edited_sql 不再做安全重分类——admin 对「模型发来的任意
-    SQL」本就有 approve 全权（信任锚），edit 不扩大该边界；分类器无权
-    否决审批人的显式修改。
+    信任边界说明：edit 会在中间件中重新执行安全分类；风险升高的修改
+    不沿用本次审批，分类异常也按拒绝处理。管理员审批不替代数据权限。
     """
     decision: dict = {"approved": body.action == "approve", "comment": body.comment or ""}
     if body.action == "edit":
@@ -108,7 +107,7 @@ async def approve_task(
 
     - ``action="approve"``：原样执行，LangGraph 从中断点恢复继续
     - ``action="reject"``：拒绝执行，流程终止并返回拒绝信息
-    - ``action="edit"``：按审批人修改后的 SQL 执行（``edited_sql`` 必填；
+    - ``action="edit"``：修改后的 SQL 重新分类且未风险升级时执行（``edited_sql`` 必填；
       仅 admin 可发起，与 approve 同一职责分离校验）
 
     调用时机：
@@ -137,11 +136,10 @@ async def approve_task(
         )
         raise HTTPException(status_code=403, detail="高危操作审批仅允许管理员执行")
 
-    # edit 决策的审计必须留下「实际执行的 SQL」：审批卡上的原 SQL 与最终
-    # 执行的 SQL 不同，审计表无独立列，附在 comment 里保证可追溯
+    # 审计记录的是已受理的修改决策；后续仍可能因重验或权限失败而不执行
     audit_comment = body.comment
     if body.action == "edit":
-        audit_comment = f"{body.comment} | 修改后SQL: {body.edited_sql}".lstrip(" |")
+        audit_comment = f"{body.comment} | 提交的修改后SQL: {body.edited_sql}".lstrip(" |")
 
     # ── HITL 流内等待优先 ──
     # 存在活跃的 SSE 审批等待时,仅送达决策(由该流自行 Command(resume) 恢复并续流,

@@ -4,7 +4,7 @@
 为 DeepAgent 的所有工具（Skill 执行器 / 固定工具 / MCP 工具 / load_skill）
 统一提供执行期保障：
 
-- pre-execute：调用参数审计日志（截断记录，便于回溯）
+- pre-execute：调用参数摘要日志（敏感字段打码，长文本记摘要）
 - 超时保护：单次执行超过 TOOL_EXEC_TIMEOUT 秒强制中断，返回超时提示
 - 异常兜底：工具抛异常转为错误字符串返回给模型，不中断 Agent 循环
 - post-execute：耗时埋点 + 结果截断（TOOL_RESULT_MAX_LEN），控制上下文膨胀
@@ -20,6 +20,8 @@ from __future__ import annotations
 
 import asyncio
 import functools
+import hashlib
+import json
 import time
 from typing import Any
 
@@ -36,12 +38,40 @@ def _truncate_result(result: Any) -> str:
     return text
 
 
+def _summarize_value(value: Any, key: str = "") -> Any:
+    lowered = key.lower()
+    exact_sensitive = {"key", "pwd", "dsn", "auth", "cookie"}
+    if lowered in exact_sensitive or any(part in lowered for part in (
+        "password", "passwd", "token", "secret", "api_key", "api-key", "apikey",
+        "authorization", "credential",
+    )):
+        return "[redacted]"
+    if isinstance(value, dict):
+        return {str(k): _summarize_value(v, str(k)) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        items = [_summarize_value(v) for v in value[:5]]
+        return items + (["..."] if len(value) > 5 else [])
+    if isinstance(value, str):
+        digest = hashlib.sha256(value.encode("utf-8")).hexdigest()[:12]
+        return f"<chars={len(value)} sha256={digest}>"
+    return value
+
+
+def summarize_tool_args(args: tuple, kwargs: dict) -> str:
+    payload: dict[str, Any] = {
+        str(k): _summarize_value(v, str(k)) for k, v in kwargs.items()
+    }
+    if args:
+        payload["__positional__"] = [_summarize_value(v) for v in args]
+    return json.dumps(payload, ensure_ascii=False, default=str)[:1000]
+
+
 def _wrap(fn, name: str):
     """为单个工具协程包装 pre → execute(timeout) → post 流水线。"""
     @functools.wraps(fn)
     async def wrapper(*args, **kwargs):
         t0 = time.monotonic()
-        log.info(f"[ToolPipeline][pre] {name} args={str(kwargs)[:200]}")
+        log.info(f"[ToolPipeline][pre] {name} args={summarize_tool_args(args, kwargs)}")
         try:
             result = await asyncio.wait_for(
                 fn(*args, **kwargs), timeout=settings.TOOL_EXEC_TIMEOUT
@@ -50,7 +80,7 @@ def _wrap(fn, name: str):
             log.warning(f"[ToolPipeline] {name} 超时（>{settings.TOOL_EXEC_TIMEOUT}s）")
             return f"工具 {name} 执行超时（>{settings.TOOL_EXEC_TIMEOUT}s）。请缩小请求范围后重试。"
         except Exception as exc:
-            log.warning(f"[ToolPipeline] {name} 执行异常: {exc}")
+            log.warning(f"[ToolPipeline] {name} 执行异常: {type(exc).__name__}")
             return f"工具 {name} 执行失败: {exc}"
 
         elapsed = time.monotonic() - t0

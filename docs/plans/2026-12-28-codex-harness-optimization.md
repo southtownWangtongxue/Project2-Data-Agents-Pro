@@ -46,8 +46,8 @@
 - Modify: `backend/app/harness/sql_gate_middleware.py:34-112`
 - Modify: `backend/app/api/v1/approve.py:83-98`
 - Modify: `backend/app/harness/tools/data_tools.py`
-- Modify: `backend/app/agents/security.py:396-430`
 - Modify: `backend/app/core/tool_pipeline.py:39-59`
+- Modify: `backend/app/mcp_client.py`
 - Modify: `backend/app/db/session.py:49-58`
 - Modify: `docs/advanced/security.md`
 
@@ -79,7 +79,7 @@ returned = mask_sensitive_data(deepcopy(rows[:MAX_ROWS]))
 
 6. 保留 `row_count` 的真实观察值；`truncated`、200 行、1MB、60s 和 200,000 字符口径不变。
 7. 在 `db/session.py` 删除 `log.info(database_url)`，改为仅记录 `DB_TYPE` 和数据库名，不记录用户名、密码或完整 host 凭据。
-8. 在 `tool_pipeline.py` 增加参数摘要函数：密码、令牌、密钥字段直接替换为 `[redacted]`；SQL 和长文本仅记录长度与 SHA-256 短摘要，不记录完整内容。
+8. 在 `tool_pipeline.py` 增加共享参数摘要函数：敏感键值直接替换为 `[redacted]`，所有字符串仅记录长度与 SHA-256 短摘要；`run_sql` 和 MCP 内部日志复用或遵循同一口径，异常日志只记异常类型。
 9. 更新安全文档，明确“管理员审批不替代数据权限，修改参数必须重新验证”。
 
 **Compile check:**
@@ -94,15 +94,15 @@ Expected: exit code 0，无语法错误。
 **Manual verification:**
 
 - 原 SQL 为 DML，编辑为 DROP/权限操作时不得直接执行。
-- 编辑为同风险 SQL 时保留审计中的原 SQL 和最终 SQL。
+- 编辑为同风险 SQL 时，会话轨迹保留原 SQL，审批审计记录提交的修改 SQL，最终以工具结果确认实际执行。
 - 查询手机号、身份证、邮箱时，表格、模型工具结果和导出前数据均按规则脱敏。
-- 服务日志中不得出现数据库连接密码或完整敏感工具参数。
+- 触发 SQL 执行失败、短 `purpose` 或带密码/token 的 MCP 调用后，日志中仍不得出现完整 SQL、连接密码或敏感参数。
 - 普通只读查询结果行数、截断和 SSE 字段保持原口径。
 
 **Commit:**
 
 ```bash
-git add backend/app/harness/sql_gate_middleware.py backend/app/api/v1/approve.py backend/app/harness/tools/data_tools.py backend/app/agents/security.py backend/app/core/tool_pipeline.py backend/app/db/session.py docs/advanced/security.md
+git add backend/app/harness/sql_gate_middleware.py backend/app/api/v1/approve.py backend/app/harness/tools/data_tools.py backend/app/core/tool_pipeline.py backend/app/mcp_client.py backend/app/db/session.py docs/advanced/security.md docs/plans/2026-12-28-codex-harness-optimization.md
 git commit -m "fix(security): revalidate edited SQL and mask tool data"
 ```
 

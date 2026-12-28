@@ -48,7 +48,8 @@ def _build_database_url() -> str:
 
 def _build_engine(database_url: str) -> AsyncEngine:
     """根据连接串创建异步引擎（统一连接池配置）。"""
-    log.info(database_url)
+    database = settings.MYSQL_DATABASE if settings.DB_TYPE != "postgresql" else settings.POSTGRES_DATABASE
+    log.info("数据库引擎初始化: type=%s database=%s", settings.DB_TYPE, database)
     return create_async_engine(
         database_url,
         echo=settings.DEBUG,

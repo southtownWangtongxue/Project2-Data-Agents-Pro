@@ -29,6 +29,13 @@ from app.harness.sql_gate import decide_sql_gate
 from app.utils.log_utils import log
 
 GATE_TOOL = "run_sql"
+_RISK_RANK = {"read": 0, "dml": 1, "ddl": 2, "admin": 3}
+
+
+def _risk_escalated(before: dict, after: dict) -> bool:
+    return _RISK_RANK.get(str(after.get("risk_level")), 3) > _RISK_RANK.get(
+        str(before.get("risk_level")), 3
+    )
 
 
 def apply_approval(args: dict, approval: dict) -> tuple[str, dict, str]:
@@ -105,7 +112,27 @@ class SqlGateMiddleware(AgentMiddleware):
             return self._deny(request, deny_reason)
 
         if new_args.get("sql") != sql:
-            log.warning("[SqlGate] 审批人修改 SQL 后放行")
+            try:
+                edited_classification = await classify_sql(new_args["sql"])
+            except Exception as exc:
+                log.exception("[SqlGate] 修改后 SQL 分类异常,deny-by-default 拒绝")
+                return self._deny(request, f"修改后的 SQL 安全分类失败({type(exc).__name__})")
+            edited_cls = edited_classification if isinstance(edited_classification, dict) else {}
+            if _risk_escalated(cls, edited_cls):
+                log.warning(
+                    "[SqlGate] 审批人修改 SQL 后风险升级,拒绝沿用原审批: before=%s after=%s",
+                    cls.get("risk_level"),
+                    edited_cls.get("risk_level"),
+                )
+                return self._deny(
+                    request,
+                    "修改后的 SQL 风险已升级，请作为新请求重新审批",
+                )
+            log.warning(
+                "[SqlGate] 审批人修改 SQL 重验通过 category=%s risk=%s",
+                edited_cls.get("category"),
+                edited_cls.get("risk_level"),
+            )
             edited_call = dict(request.tool_call)
             edited_call["args"] = new_args
             request = dataclasses.replace(request, tool_call=edited_call)

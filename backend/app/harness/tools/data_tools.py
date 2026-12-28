@@ -18,12 +18,15 @@
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import json
 import time
+from copy import deepcopy
 
 from app.agents.rag_agent import answer_with_rag, retrieve_knowledge_hits
 from app.agents.reporter import generate_chart_config
 from app.agents.schema_agent import filter_relevant_tables, get_table_schemas
+from app.agents.security import mask_sensitive_data
 from app.agents.sql_coder import execute_sql
 from app.db.session import get_engine
 from app.utils.log_utils import log
@@ -39,6 +42,12 @@ SQL_TIMEOUT_SECONDS = 60.0
 
 def _dumps(payload: dict) -> str:
     return json.dumps(payload, ensure_ascii=False, default=str)
+
+
+def _text_digest(text: str) -> str:
+    text = str(text or "")
+    digest = hashlib.sha256(text.encode("utf-8")).hexdigest()[:12]
+    return f"chars={len(text)} sha256={digest}"
 
 
 def _error_payload(sql: str, duration_ms: int, error: str) -> str:
@@ -89,6 +98,7 @@ async def run_sql(sql: str, purpose: str) -> str:
         JSON 字符串,字段:success / sql / row_count / returned_rows / truncated /
         columns / rows / duration_ms / error。失败时 success=false 且 error
         说明原因,请根据 error 修正 SQL 后重试,或换一种问法。
+        返回前会对字符串中的手机号、身份证和邮箱模式脱敏。
         注意:row_count 为本次实际观察到的结果行数——查询无匹配行时 rows=[] 且
         row_count=0,如实告知用户「查无数据」,不要虚构数字;非 SELECT 语句恒为 1,
         实际影响行数见 rows[0].affected_rows;truncated=true 表示结果超过 200 行
@@ -115,7 +125,7 @@ async def run_sql(sql: str, purpose: str) -> str:
         duration_ms = int((time.monotonic() - t0) * 1000)
         log.warning(
             "[run_sql] 超时 purpose=%s timeout=%ss sql=%s",
-            purpose, SQL_TIMEOUT_SECONDS, sql[:200],
+            _text_digest(purpose), SQL_TIMEOUT_SECONDS, _text_digest(sql),
         )
         return _error_payload(
             sql,
@@ -126,7 +136,11 @@ async def run_sql(sql: str, purpose: str) -> str:
     duration_ms = int((time.monotonic() - t0) * 1000)
 
     if not result.get("success"):
-        log.warning("[run_sql] 失败 purpose=%s sql=%s err=%s", purpose, sql[:200], result.get("error"))
+        log.warning(
+            "[run_sql] 失败 purpose=%s sql=%s error=%s",
+            _text_digest(purpose), _text_digest(sql),
+            _text_digest(str(result.get("error") or "")),
+        )
         return _error_payload(sql, duration_ms, result.get("error") or "未知错误")
 
     rows = result.get("data") or []
@@ -134,7 +148,7 @@ async def run_sql(sql: str, purpose: str) -> str:
     columns = list(rows[0].keys()) if rows else []
     # 多取 1 行用于判断截断；对外仍只返回 MAX_ROWS 行
     truncated = len(rows) > MAX_ROWS
-    returned = rows[:MAX_ROWS]
+    returned = mask_sensitive_data(deepcopy(rows[:MAX_ROWS]))
     payload = {
         "success": True,
         "sql": sql,

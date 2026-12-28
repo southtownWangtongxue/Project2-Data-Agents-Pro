@@ -229,7 +229,7 @@ def get_mcp_tools(only: set[str] | None = None) -> list[Any]:
             server = _get_server(command, [str(a) for a in args])
             mcp_tools = server.list_tools()
         except Exception as exc:
-            log.warning(f"[MCP] server {sid}({command}) 不可用，跳过: {exc}")
+            log.warning(f"[MCP] server {sid} 不可用，跳过: {type(exc).__name__}")
             continue
 
         for t in mcp_tools:
@@ -245,7 +245,12 @@ def get_mcp_tools(only: set[str] | None = None) -> list[Any]:
             def _invoke(closure_raw: str, closure_srv_cmd: str, closure_srv_args: list[str]):
                 async def _call(**kwargs: Any) -> str:
                     """执行 MCP 工具（进程消亡时自动重启 server 重试一次）。"""
-                    log.info(f"[MCP] 工具调用: {closure_raw} args={str(kwargs)[:200]}")
+                    from app.core.tool_pipeline import summarize_tool_args
+
+                    log.info(
+                        f"[MCP] 工具调用: {closure_raw} "
+                        f"args={summarize_tool_args((), kwargs)}"
+                    )
                     try:
                         srv = _get_server(closure_srv_cmd, closure_srv_args)
                         return srv.call_tool(closure_raw, kwargs)
