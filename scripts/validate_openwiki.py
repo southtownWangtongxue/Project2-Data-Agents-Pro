@@ -79,8 +79,14 @@ def main() -> int:
     if manifest.exists():
         try:
             data = json.loads(manifest.read_text(encoding="utf-8"))
-            listed = {item.get("path") for item in data.get("pages") or []}
-            actual = {str(p.relative_to(root)).replace("\\", "/") for p in pages}
+            raw_pages = data.get("pages") or []
+            items = list(raw_pages.keys()) if isinstance(raw_pages, dict) else raw_pages
+            listed = set()
+            for item in items:
+                p = str(item.get("path") if isinstance(item, dict) else item).replace("\\", "/").lstrip("/")
+                listed.add(p[len("openwiki/"):] if p.startswith("openwiki/") else p)
+            # index.md 是结构页，OpenWiki 的 grounded 页面 manifest 不记录它
+            actual = {str(p.relative_to(root)).replace("\\", "/") for p in pages} - {"index.md"}
             for missing in sorted(actual - listed):
                 errors.append(f"manifest missing page: {missing}")
         except json.JSONDecodeError as exc:

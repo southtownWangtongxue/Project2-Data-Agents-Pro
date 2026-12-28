@@ -18,7 +18,7 @@ concurrency:
 jobs:
   generate:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     env:
       OPENWIKI_PROVIDER: openai-compatible
       OPENWIKI_MODEL_ID: ${{ vars.OPENWIKI_MODEL_ID || 'qwen3.8-flash' }}
