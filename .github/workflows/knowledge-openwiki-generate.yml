@@ -41,6 +41,22 @@ jobs:
       - name: Install OpenWiki
         run: npm install -g openwiki@0.7.2 --no-audit --no-fund
 
+      # 上游 0.7.2 bug：isNotFoundBackendError 只匹配 "not found"，漏掉 ENOENT，
+      # 导致单页重试前清理不存在文件时误抛 Could not restore 中断整个生成。
+      - name: Patch OpenWiki ENOENT rollback check
+        run: |
+          node -e '
+            const fs = require("fs");
+            const path = require("path");
+            const { execSync } = require("child_process");
+            const file = path.join(execSync("npm root -g").toString().trim(), "openwiki", "dist", "generation", "repository-run.js");
+            const src = fs.readFileSync(file, "utf8");
+            const oldText = `error === "file_not_found" || error.includes("not found")`;
+            if (!src.includes(oldText)) throw new Error("OpenWiki isNotFoundBackendError pattern not found");
+            fs.writeFileSync(file, src.replace(oldText, `error === "file_not_found" || /not found|enoent|no such file/i.test(error)`));
+            console.log("patched isNotFoundBackendError");
+          '
+
       - name: Generate in isolated source repo
         run: |
           set -euo pipefail
