@@ -1,191 +1,130 @@
-# 接入新数据库
+# 数据库接入与方言扩展
 
-DataAgent Pro 的核心设计原则之一：**新增数据库方言仅需配置，无需修改 Agent 核心代码**。本文档说明如何接入新的业务数据库或新增数据库方言。
+> **状态**：现行 · **最后核对**：2026-11-12
+> **核对依据**：`backend/app/db/session.py`、`backend/app/db/dialects/*`、`backend/app/api/v1/datasource.py`、`backend/app/harness/tools/data_tools.py`。
+> 本文区分两件事：**能连什么**（运行时）与**有什么方言提示**（SQL 生成）。
 
----
+## 1. 当前真实支持范围
 
-## 数据库方言支持
+| 能力 | MySQL | PostgreSQL | SQL Server | Oracle |
+|---|---|---|---|---|
+| 运行时连接 | ✅ `asyncmy` | ✅ `asyncpg` | ❌ 未接线 | ❌ 未接线 |
+| 方言提示配置 | ✅ | ✅ | ✅（仅提示文本） | ✅（仅提示文本） |
+| `datasource/list` 返回 | ✅ | ✅ | ❌ | ❌ |
 
-当前支持的四种数据库方言：
+`app/db/dialects/` 里四个文件都有 `llm_prompt_notes`，但 `db/session.py` 只实现了 MySQL 与 PostgreSQL 的连接构造。**不要因为看到 `sqlserver.py` / `oracle.py` 就认为已经支持这两种数据库。**
 
-| 方言 | 标识 | 驱动 | 最低版本 |
-|------|------|------|---------|
-| MySQL | `mysql` | pymysql / mysqlclient | 5.7+ |
-| PostgreSQL | `postgresql` | psycopg2 | 12+ |
-| SQL Server | `sqlserver` | pyodbc | 2017+ |
-| Oracle | `oracle` | cx_Oracle | 19c+ |
-
----
-
-## 接入已有方言的新数据库实例
-
-如果你的新数据库属于上述四种方言之一，只需配置 `.env` 和 Docker Compose 即可。
-
-### 步骤一：配置 .env
+切换后端：
 
 ```ini
-# 新增一个业务数据库（例如：CRM 系统用的 MySQL）
-CRM_DB_HOST=192.168.1.100
-CRM_DB_PORT=3306
-CRM_DB_USER=readonly_user
-CRM_DB_PASSWORD=your-password
-CRM_DB_NAME=crm_db
-CRM_DB_DIALECT=mysql
-CRM_DB_DISPLAY_NAME=CRM 系统数据库
+# .env
+DB_TYPE=mysql          # 或 postgresql
+MYSQL_HOST=...
+POSTGRES_HOST=...
 ```
 
-### 步骤二：注册数据源
+`get_engine()` 根据 `DB_TYPE` 选择连接；`storage` seam 也注册了这两个 provider。
 
-后端通过配置文件或数据库注册数据源（定义在 `backend/app/core/config.py`）：
+## 2. 数据源列表
 
-```python
-# 数据源配置（支持从 .env 动态加载）
-DATASOURCES = [
-    {
-        "id": "crm_mysql",
-        "display_name": "CRM 系统数据库",
-        "dialect": "mysql",
-        "host": "${CRM_DB_HOST}",
-        "port": "${CRM_DB_PORT}",
-        "user": "${CRM_DB_USER}",
-        "password": "${CRM_DB_PASSWORD}",
-        "database": "${CRM_DB_NAME}",
-    }
-]
+```http
+GET /api/v1/datasource/list
 ```
 
-### 步骤三：验证连接
-
-```bash
-# 调用数据源列表 API 验证
-curl http://localhost:8000/api/v1/datasource/list
-```
+返回配置中的两个实例（不返回密码）：
 
 ```json
-// 响应
 {
+  "total": 2,
   "datasources": [
-    { "id": "default", "display_name": "默认数据库", "dialect": "mysql" },
-    { "id": "crm_mysql", "display_name": "CRM 系统数据库", "dialect": "mysql" }
+    { "id": "mysql", "name": "MySQL 业务库", "type": "mysql",
+      "host": "localhost", "port": 3306, "database": "business_db", "status": "available" },
+    { "id": "postgresql", "name": "PostgreSQL 业务库", "type": "postgresql",
+      "host": "localhost", "port": 5432, "database": "business_db", "status": "available" }
   ]
 }
 ```
 
----
+当前版本没有“多数据源注册中心”：列表是配置的投影，查询始终走 `DB_TYPE` 选中的那个库。要接第二个库，需要扩展 `db/session.py` 与工具层，而不是只加环境变量。
 
-## 新增数据库方言
+## 3. 接入新数据库（同方言）
 
-如果需要接入新的数据库方言（如 ClickHouse、TiDB 等），需要在两层添加适配。
+如果只是把 MySQL 换一个实例：
 
-### 第一步：添加方言模板
+1. 修改 `.env` 的 `MYSQL_*`（或 `POSTGRES_*`）；
+2. 确保 `DB_TYPE` 对应；
+3. 重启后端（引擎是懒加载单例，连接参数变更不会热更新）；
+4. 用真实问题验证 `get_table_schema → run_sql`。
 
-在 `backend/app/db/dialects/` 目录下创建新文件：
+## 4. 新增一种方言（如 ClickHouse）
+
+需要改四处，缺一不可：
+
+### 4.1 方言配置
 
 ```python
 # backend/app/db/dialects/clickhouse.py
-
-DIALECT_CONFIG = {
+CLICKHOUSE_DIALECT_CONFIG = {
     "name": "clickhouse",
-    "driver": "clickhouse-connect",
-    "connection_template": "clickhouse://{user}:{password}@{host}:{port}/{database}",
-    "features": {
-        "supports_window_functions": True,
-        "supports_cte": True,
-        "supports_json": True,
-        "quote_char": "`",
-        "limit_syntax": "LIMIT {limit}",
-    }
-}
-
-# LLM 提示词中使用的 SQL 语法特征
-SQL_SYNTAX_HINTS = """
-ClickHouse SQL 注意事项：
-- 使用 toDate(), toDateTime() 进行类型转换
-- 日期函数：toStartOfMonth(), toStartOfWeek()
-- 聚合函数：uniqExact() 替代 COUNT(DISTINCT)
-- 表引擎通常为 MergeTree 系列
-- 不支持事务，DELETE/UPDATE 是异步操作
-"""
-```
-
-### 第二步：注册到方言工厂
-
-修改 `backend/app/db/session.py`（或方言注册中心），注册新方言：
-
-```python
-# backend/app/db/dialects/__init__.py
-
-from .mysql import DIALECT_CONFIG as MYSQL_CONFIG
-from .postgresql import DIALECT_CONFIG as PG_CONFIG
-from .sqlserver import DIALECT_CONFIG as MSSQL_CONFIG
-from .oracle import DIALECT_CONFIG as ORACLE_CONFIG
-from .clickhouse import DIALECT_CONFIG as CLICKHOUSE_CONFIG  # 新增
-
-DIALECT_REGISTRY = {
-    "mysql": MYSQL_CONFIG,
-    "postgresql": PG_CONFIG,
-    "sqlserver": MSSQL_CONFIG,
-    "oracle": ORACLE_CONFIG,
-    "clickhouse": CLICKHOUSE_CONFIG,  # 新增
+    "db_type": "clickhouse",
+    "driver": "asynch",
+    "connection_template": "clickhouse+asynch://{user}:{password}@{host}:{port}/{database}",
+    "llm_prompt_notes": [
+        "使用 ClickHouse SQL 语法",
+        "日期函数使用 toDate()/toStartOfMonth()",
+        "近似去重使用 uniqExact()",
+        "不支持事务，避免 UPDATE/DELETE",
+    ],
 }
 ```
 
-### 第三步：更新 SQL Coder Agent 提示词
+并在 `dialects/__init__.py` 的 `DIALECT_MAP` 注册。
 
-确保 SQL Coder Agent 在生成 SQL 时加载对应方言的语法提示：
+### 4.2 连接构造
+
+`db/session.py` 增加：
 
 ```python
-# backend/app/agents/sql_coder.py（示意）
+def _clickhouse_url() -> str:
+    return (f"clickhouse+asynch://{settings.CLICKHOUSE_USER}:{settings.CLICKHOUSE_PASSWORD}"
+            f"@{settings.CLICKHOUSE_HOST}:{settings.CLICKHOUSE_PORT}/{settings.CLICKHOUSE_DATABASE}")
 
-def get_dialect_hints(dialect: str) -> str:
-    """获取方言特定的 LLM 提示词"""
-    dialect_module = DIALECT_REGISTRY.get(dialect)
-    if dialect_module:
-        return dialect_module.SQL_SYNTAX_HINTS
-    return ""
+def _build_database_url() -> str:
+    if settings.DB_TYPE == "clickhouse":
+        return _clickhouse_url()
+    ...
 ```
 
----
+同时把新 provider 注册进 `storage` seam（`_register_storage_seam()`）。
 
-## Agent 代码不变原则
+### 4.3 SQL 执行适配
 
-以下核心 Agent **不需要改动**即可适配新方言：
+`agents/sql_coder.execute_sql()` 目前有两处方言相关逻辑：
 
-| Agent | 说明 |
-|-------|------|
-| **clarify_plan** | 不涉及数据库操作（仅 LLM 调用） |
-| **RAG Agent** | 仅操作 Milvus 向量库 |
-| **Schema Agent** | 使用 SQLAlchemy 通用接口获取元数据 |
-| **Security Agent** | 基于 SQL 文本语法判断，不依赖特定方言 |
-| **Analyst Agent** | 对查询结果（通用数据结构）做分析 |
-| **Reporter Agent** | 对查询结果生成图表，不感知数据来源 |
-| **Misc Agent** | 仅 LLM 文本生成，不涉及数据库 |
+- PostgreSQL 的 `SET LOCAL statement_timeout`；
+- 行数限制使用 `fetchmany`。
 
-唯一需要适配的是 **SQL Coder Agent** 的 LLM 提示词，通过方言模板注入（无需改动代码逻辑）。
+新方言若有不同的超时/分页语法，在这里加分支；**不要改 `run_sql` 的返回契约**。
 
----
+### 4.4 提示词与验证
 
-## 测试接入结果
+- `data_tools.get_table_schema()` 通过 SQLAlchemy inspector 读取元数据，通常无需改；
+- `generate_sql(..., dialect=...)` 会使用方言名拼提示；
+- 用真实库验证：表结构读取、SELECT、超时、行截断、写操作审批。
 
-```bash
-# 1. 验证数据源已注册
-curl http://localhost:8000/api/v1/datasource/list
+## 5. 安全边界
 
-# 2. 使用新数据源发起对话
-curl -X POST http://localhost:8000/api/v1/chat/completions \
-  -H "Content-Type: application/json" \
-  -H "Accept: text/event-stream" \
-  -d '{
-    "query": "查询用户数量",
-    "datasource_id": "crm_mysql"
-  }'
-```
+- 业务库建议使用**只读账号**；
+- 数据库只开内网，后端是唯一出口；
+- 客户端不能传连接串或 `datasource_id` 指定任意库；
+- 新增方言时不要绕过 `SqlGateMiddleware`——它只认 `run_sql`，新执行工具必须显式接入闸门。
 
----
+## 6. 常见问题
 
-## 安全注意事项
-
-1. **使用只读账号**：建议为 DataAgent 创建专用的只读数据库账号，写操作通过审批流控制
-2. **网络隔离**：数据库应部署在内网，仅允许后端服务访问
-3. **连接池限制**：配置合理的连接池大小，避免耗尽数据库连接
-4. **敏感字段脱敏**：在 `.env` 或配置中心管理密码，不硬编码
+| 现象 | 排查 |
+|---|---|
+| 启动后连不上库 | `DB_TYPE` 与对应 `*_HOST` 是否一致；容器内要用服务名 |
+| 表结构为空 | 账号是否有 `information_schema` 读取权限 |
+| SQL 方言报错 | 检查 `dialects/<name>.py` 的 `llm_prompt_notes` 是否被实际使用 |
+| 切库后仍连旧库 | 引擎是进程内单例，改 `.env` 后必须重启 |
+| 写操作直接被拒 | 当前档位 `read_only`，或 SOP 阻止了写 SQL（见安全文档） |

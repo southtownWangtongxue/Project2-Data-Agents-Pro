@@ -1,5 +1,8 @@
 # 快速开始
 
+> **状态**：现行 · **最后核对**：2026-11-12
+> **核对依据**：`backend/pyproject.toml`、`backend/app/main.py`、`frontend-react/vite.config.ts`、`backend/configs/patch.json`。
+
 本文档将指导你从零搭建 DataAgent Pro 的本地开发环境。
 
 ## 环境要求
@@ -76,7 +79,7 @@ docker-compose up -d
 docker-compose ps
 ```
 
-预期看到 `redis`、`milvus-standalone`、`mysql`、`postgres` 四个容器均为 `Up` 状态。
+预期看到 `redis`、`milvus-standalone`、`mysql`、`postgres` 均为 `Up` 状态（另含 etcd / minio 作为 Milvus 的依赖）。
 
 ## 第四步：安装后端依赖
 
@@ -95,17 +98,21 @@ uv sync --group dev
 ## 第五步：启动后端
 
 ```bash
-# 使用 uv 启动（推荐）
-uv run data-agent
-
-# 或者直接使用 uvicorn
+# 推荐：显式指定端口 8001（8000 常被系统占用）
 uv run uvicorn app.main:app --reload --port 8001
+
+# 或使用入口脚本（固定 8000 + reload，前端需 BACKEND_PORT=8000）
+uv run data-agent
 ```
 
 启动成功后，后端服务运行在 `http://localhost:8001`，API 文档自动生成在：
 
 - Swagger UI：`http://localhost:8001/docs`
 - ReDoc：`http://localhost:8001/redoc`
+
+::: tip 当前运行模式
+`backend/configs/patch.json` 已设置 `HARNESS_MODE=on`：`data / report / doc` 走 Harness 主循环，`task` 走独立 DeepAgent。修改后可通过 `POST /api/v1/config/patch/reload` 热生效。
+:::
 
 ## 第六步：安装前端依赖
 
@@ -132,8 +139,8 @@ npm run dev
 
 1. 左侧会话栏 —— 新建 / 切换 / 删除会话，设置会话长期目标
 2. 中间消息区 —— 输入自然语言问题（例如"上个月销售额最高的 10 个产品"），流式展示步骤链、SQL 卡片、数据表格与可视化图表
-3. 底部输入区 —— 切换模式（数据分析 / 研究报告 / 文档智读 / 通用任务）、联网搜索开关、模型选择；生成中显示停止按钮
-4. 对话内审批 —— 命中高危 SQL 时，流会在断点挂起并在对话中弹出审批卡片，管理员通过或拒绝后同一条流继续输出
+3. 底部输入区 —— 切换「分析 / 报告」模式、联网搜索开关、深度思考开关、模型选择；生成中显示停止按钮
+4. 对话内审批 —— 命中高危 SQL 时，流会在断点挂起并在对话中弹出审批卡片，管理员通过、拒绝或修改 SQL 后同一条流继续输出
 
 ## 常见问题
 
@@ -147,22 +154,40 @@ docker-compose up -d
 
 ### 前端无法连接后端
 
-确保 `frontend-react/vite.config.ts` 中的代理配置正确指向后端地址：
+前端代理默认指向 `http://localhost:8001`，可用 `BACKEND_PORT` 覆盖：
+
+```bash
+# 后端跑在 8000 时
+BACKEND_PORT=8000 npm run dev
+```
+
+对应配置在 `frontend-react/vite.config.ts`：
 
 ```typescript
-server: {
-  proxy: {
-    '/api': {
-      target: 'http://localhost:8000',
-      changeOrigin: true,
-    },
+proxy: {
+  '/api': {
+    target: `http://localhost:${process.env.BACKEND_PORT || 8001}`,
+    changeOrigin: true,
   },
 }
 ```
 
 ### LLM 连接失败
 
-检查 `.env` 中的 `LLM_BASE_URL` 和 `LLM_API_KEY` 配置，确认私有化部署的大模型服务可正常访问。
+- 实际 provider 优先从 `backend/configs/llm_providers.json` 读取，`.env` 只提供密钥兜底；
+- 打开配置中心确认模型已启用，并用「测试连接」探测地址/鉴权/模型名；
+- 若报 `Connection error.`，先确认 `truststore` 注入生效（`app/main.py` 最早期），
+  这是上游证书链无法被 certifi 验证的已知问题。
+
+### 测试与构建
+
+```bash
+# 后端（当前 72 项）
+cd backend && .venv/Scripts/python.exe -m pytest tests/ -q
+
+# 前端（27 项）
+cd frontend-react && npx vitest run && npx tsc -b --pretty false && npm run build
+```
 
 ## 第九步：验证知识库（可选）
 
@@ -179,5 +204,5 @@ GitOps / CI 配置见 [知识库文档](../knowledge/openwiki.md)。
 ## 下一步
 
 - 阅读[架构设计](./architecture.md)了解系统整体设计
-- 阅读[工作流详解](./workflow.md)了解 Agent 编排机制
-- 阅读 [API 文档](../api/introduction.md)了解接口规范
+- 阅读[运行时与流式协议](./runtime.md)了解 Agent 循环与 SSE 契约
+- 阅读 [API 鉴权](../api/introduction.md) 与 [对话接口](../api/chat-api.md)了解接口规范

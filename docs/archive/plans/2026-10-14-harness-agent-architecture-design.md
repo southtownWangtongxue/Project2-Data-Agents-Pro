@@ -1,5 +1,8 @@
 # 智能体架构重构设计:从固定编排到 Harness 主 Agent
 
+> **已归档**：2026-11-12 · **原因**：Harness 重构设计，已实施完成 · **替代**：[架构设计](../guide/architecture.md)
+
+
 - 日期:2026-10-14
 - 状态:已评审,待实现
 - 关联:`docs/reference/chat-ui-playground-alignment.md`(前端对话界面规范)

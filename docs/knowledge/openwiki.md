@@ -1,5 +1,8 @@
 # OpenWiki GitOps 接入
 
+> **状态**：现行 · **最后核对**：2026-11-12
+> **核对依据**：`.github/workflows/knowledge-openwiki-generate.yml`、`knowledge-wiki-publish.yml`、`scripts/validate_openwiki.py`、`backend/app/api/v1/knowledge_api.py`。
+
 知识库采用「Git 生成 → OpenWiki 编译 → PR 评审 → 发布 API → Milvus」的流水线。OpenWiki 不进入 FastAPI 请求链路。
 
 ## 1. 目录约定
@@ -74,6 +77,15 @@ curl --fail -X POST \
 - 解压到临时目录后按 section 切片 → embedding → 写入 `kb_chunks`；
 - 成功才切换 `kb_space.active_version`，失败保留旧版本。
 
+未配置公网 `KNOWLEDGE_API_URL` 时（CI 自动发布会跳过），本地一键发布已提交的产物：
+
+```powershell
+# 在项目根目录执行（需本地后端已在 8001 端口运行，token 自动从 .env 读取）
+backend/.venv/Scripts/python.exe scripts/publish_openwiki.py
+# 指定其它空间或后端地址：
+backend/.venv/Scripts/python.exe scripts/publish_openwiki.py --slug data-platform --url http://127.0.0.1:8001
+```
+
 本地自建仓库（后端已挂载 `knowledge/`）也可直接调用 JSON 接口：
 
 ```bash
@@ -102,9 +114,11 @@ GitHub 侧配置（仓库 Settings → Secrets and variables → Actions）：
 | 类型 | 名称 | 用途 |
 |---|---|---|
 | Secret | `KNOWLEDGE_PUBLISH_TOKEN` | 调用发布接口，与后端 `.env` 一致 |
-| Secret | `DASHSCOPE_API_KEY` | OpenWiki 生成使用的模型凭据 |
-| Variable | `KNOWLEDGE_API_URL` | 后端公网地址，例如 `https://data-agent.example.com` |
+| Secret | `DASHSCOPE_API_KEY` | 默认模型源（DashScope）凭据 |
+| Secret | `OPENAI_COMPATIBLE_API_KEY` | 可选，第三方 OpenAI 兼容平台 Key（配置后优先于 `DASHSCOPE_API_KEY`） |
+| Variable | `KNOWLEDGE_API_URL` | 后端公网地址，例如 `https://data-agent.example.com`；留空则跳过 CI 自动发布 |
 | Variable | `OPENWIKI_MODEL_ID` | 可选，默认 `qwen3.8-flash` |
+| Variable | `OPENAI_COMPATIBLE_BASE_URL` | 可选，默认 `https://dashscope.aliyuncs.com/compatible-mode/v1`，可改为第三方兼容接口地址 |
 
 设置示例：
 

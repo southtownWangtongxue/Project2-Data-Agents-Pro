@@ -1,312 +1,216 @@
-# Agent 开发指南
+# Agent 开发指南（Harness 主路径）
 
-> **2026-11-03 现状**：主路径是 `backend/app/harness/`（DeepAgent + 中间件），
-> `graph/` 的 13 节点为 legacy 归档。知识库工具为 `search_knowledge` 与
-> `retrieve_knowledge`，检索必须走 `KnowledgePrincipal` 的 ACL 过滤；见
-> [架构设计](../guide/architecture.md) 与 [RAG 配置](../advanced/rag-config.md)。
+> **状态**：现行 · **最后核对**：2026-11-12
+> **核对依据**：`backend/app/harness/agent_factory.py`、`tools/data_tools.py`、`sql_gate*.py`、`middleware/context_compression.py`、`core/tool_pipeline.py`、`core/plugins.py`。
+> 本文只讲当前主路径。`backend/app/graph/` 的节点式 Agent 已归档，新增能力不要写进 `graph/`。
 
-本文档面向需要新增或修改 Agent（智能体）的后端开发者，涵盖 Agent 注册、Graph 节点集成、SSE 事件发送等核心内容。
+## 1. 心智模型
 
----
+当前不是「多个 Agent 通过固定节点协作」，而是：
 
-## Agent 体系回顾
-
-DataAgent Pro 采用 Plan-and-Execute + ReAct 架构，包含 8 个 Agent，通过 13 个 LangGraph 节点协作：
-
-```
-clarify_plan → schema_agent → sql_coder → security → execute_sql → quality_gate → analyst → reporter/answer → finish
-(+ rag_agent, misc_agent, chart_direct 按 intent 条件路由)
+```text
+一个主 Agent（模型）
+  ├─ 自己决定调用哪个工具、调用几次
+  ├─ 中间件在工具调用前后做安全 / 压缩 / Todo / 文件访问控制
+  └─ 可选：把子任务委派给插件子代理（task 工具）
 ```
 
-每个 Agent 在 LangGraph 中对应一个**节点函数**，通过全局 `AgentState` 共享上下文。节点开始时通过 `_push_node_started` 实时推送进度到前端。
+因此扩展能力有三种方式，优先级从高到低：
 
----
+| 需求 | 做法 | 落点 |
+|---|---|---|
+| 新增一种「可执行能力」 | 加工具 | `harness/tools/` |
+| 新增一种「每次调用都要执行的横切逻辑」 | 加中间件 | `harness/middleware/` 或 `harness/` |
+| 新增一套「领域工作方法」 | 改 SOP / 加 Skill / 加插件子代理 | `agent_factory.SYSTEM_PROMPT`、`app/skills/`、`app/plugins/` |
 
-## Agent 节点函数规范
+## 2. 新增工具
 
-所有 Agent 节点函数遵循统一签名：
+### 2.1 工具契约
+
+工具是普通异步函数，返回**字符串**（通常是 JSON），供模型阅读：
 
 ```python
-# backend/app/agents/_base.py
+# backend/app/harness/tools/data_tools.py
+async def my_tool(arg: str) -> str:
+    """一句话说明这个工具做什么。
 
-from typing import Any
-from app.graph.state import AgentState
-
-class BaseAgent:
-    """Agent 基类"""
-
-    def __init__(self, llm, config):
-        self.llm = llm        # LLM 客户端
-        self.config = config  # 应用配置
-
-    async def run(self, state: AgentState) -> dict:
-        """
-        核心执行方法。
-
-        参数:
-            state: 全局工作流状态
-
-        返回:
-            dict: 需要更新的状态字段（LangGraph 会自动合并到全局 State）
-        """
-        raise NotImplementedError("子类必须实现 run 方法")
-```
-
-### 节点包装函数
-
-LangGraph 的 `add_node` 期望一个接收 `state` 并返回部分状态更新的函数：
-
-```python
-# backend/app/graph/workflow.py
-
-async def orchestrator_node(state: AgentState) -> dict:
-    """编排节点 — LangGraph 节点包装函数"""
-    agent = OrchestratorAgent(llm=get_llm_client(), config=get_app_config())
-    return await agent.run(state)
-```
-
----
-
-## 新增一个 Worker Agent
-
-以下以新增一个 **Data Quality Agent（数据质量检查 Agent）** 为例，演示完整的 Agent 开发流程。
-
-### 第一步：创建 Agent 文件
-
-```python
-# backend/app/agents/data_quality.py
-
-from app.graph.state import AgentState
-from app.agents._base import BaseAgent
-
-class DataQualityAgent(BaseAgent):
-    """数据质量检查 Agent
-
-    职责：
-    1. 检查查询结果的数据完整性
-    2. 检测缺失值、异常值、重复行
-    3. 生成数据质量报告
+    Args:
+        arg: 参数含义（这段 docstring 就是模型看到的工具说明）。
     """
-
-    async def run(self, state: AgentState) -> dict:
-        query_result = state.get("query_result")
-
-        if not query_result:
-            return {
-                "quality_report": "无查询结果，跳过数据质量检查"
-            }
-
-        # 检查数据质量
-        report = await self._analyze_quality(query_result)
-
-        return {
-            "quality_report": report
-        }
-
-    async def _analyze_quality(self, rows: list) -> str:
-        """分析数据质量"""
-        total_rows = len(rows)
-
-        if total_rows == 0:
-            return "查询结果为空"
-
-        # 统计缺失值
-        null_counts = {}
-        for row in rows:
-            for col, val in row.items():
-                if val is None or val == "":
-                    null_counts[col] = null_counts.get(col, 0) + 1
-
-        # 生成质量报告
-        report_parts = [f"总行数: {total_rows}"]
-
-        if null_counts:
-            report_parts.append("\n缺失值统计:")
-            for col, count in null_counts.items():
-                pct = count / total_rows * 100
-                report_parts.append(f"  {col}: {count} 行缺失 ({pct:.1f}%)")
-        else:
-            report_parts.append("无缺失值，数据完整性良好")
-
-        return "\n".join(report_parts)
+    return json.dumps({"success": True, "result": ...}, ensure_ascii=False)
 ```
 
-### 第二步：注册到 Graph
+硬性要求：
 
-在 `backend/app/graph/workflow.py` 中注册新节点：
+1. **docstring 必须与实现一致**——它就是工具的 API 文档，模型据此决定怎么调。
+2. 失败也返回结构化 JSON（`success=false` + `error`），不要抛裸异常给模型。
+3. 结果控制大小：大结果集要截断并标 `truncated=true`。
+4. 不在工具里做权限判断——权限统一由中间件 / `sql_gate` 负责。
+
+### 2.2 注册
 
 ```python
-from app.agents.data_quality import DataQualityAgent
-
-# 定义节点函数
-async def data_quality_node(state: AgentState) -> dict:
-    agent = DataQualityAgent(llm=get_llm_client(), config=get_app_config())
-    return await agent.run(state)
-
-# 构建 Graph 时添加节点
-builder = StateGraph(AgentState)
-
-# ... 注册其他节点 ...
-
-# 新增数据质量检查节点
-builder.add_node("data_quality", data_quality_node)
-
-# 调整边：analyst_node 之后 → data_quality → reporter_node
-builder.add_edge("analyst_node", "data_quality")
-builder.add_edge("data_quality", "reporter_node")
+# backend/app/harness/tools/__init__.py
+def get_data_tools() -> list:
+    return [get_table_schema, run_sql, search_knowledge,
+            retrieve_knowledge, make_chart, my_tool]
 ```
 
-### 第三步：更新 AgentState
+`agent_factory` 会把工具统一过 `apply_tool_pipeline`（R9 流水线：pre / guards / execute / post），再传给 `create_deep_agent`。
 
-如果新 Agent 需要存储新的字段，需要在 `backend/app/graph/state.py` 中添加：
+### 2.3 让工具结果产生富事件（可选）
+
+如果工具返回的是结构化数据，且前端需要专门渲染（表格、图表、SQL 卡），在 `harness/sse_bridge.py::_rich_events` 增加分支：
 
 ```python
-class AgentState(MessagesState):
-    # ... 已有字段 ...
-
-    # 新增字段
-    quality_report: Optional[str]  # 数据质量检查报告
+if name == "my_tool":
+    return [{"type": "result", "data": payload["rows"],
+             "columns": payload["columns"], "step_id": sid}]
 ```
 
-### 第四步：添加 SSE 事件
+不要在工具里直接发 SSE；工具只返回数据，桥接层负责翻译。
 
-如果新 Agent 的处理结果需要实时推送到前端，要在路由层发送新的 SSE 事件：
+## 3. 新增中间件
+
+中间件适合「所有工具调用都要经过」的逻辑。参考 `SqlGateMiddleware`：
 
 ```python
-# backend/app/api/v1/chat.py
+from langchain.agents.middleware import AgentMiddleware
 
-# 在 SSE 事件处理器中新增事件类型
-if state.get("quality_report"):
-    yield {
-        "event": "quality_report",
-        "data": {
-            "report": state["quality_report"]
-        }
-    }
+class MyMiddleware(AgentMiddleware):
+    name = "MyMiddleware"   # 同名会原位替换内置中间件
+
+    async def awrap_tool_call(self, request, handler):
+        # 调用前
+        result = await handler(request)
+        # 调用后
+        return result
 ```
 
-前端 `useSSE.ts` 中也需要注册对应的事件监听：
+装配位置：`agent_factory._agent_spec()["middleware"]` 与 `get_agent()` 的 `middleware=[...]`。两边都要改——前者决定指纹，后者决定实际对象。
 
-```typescript
-// frontend/src/composables/useSSE.ts
+### 当前中间件顺序
 
-on('quality_report', (data) => {
-  assistantMsg.qualityReport = data.report
-})
+```text
+TodoListMiddleware            任务清单（plan / step_id 依赖）
+FilesystemMiddleware          文件工具白名单（ls/read/write/edit/glob/grep，无 delete）
+EventedSummarizationMiddleware 85% 历史摘要 + SSE 事件
+ContextBudgetMiddleware       70% 工具结果裁剪
+SqlGateMiddleware             run_sql 安全闸（allow/ask/deny + interrupt）
 ```
 
----
+## 4. 修改系统提示词 / SOP
 
-## Agent 开发最佳实践
+`agent_factory.SYSTEM_PROMPT` 是 data 模式基座；`report_sop()`、`doc_sop()` 按模式追加。
 
-### 1. 单一职责
+规则：
 
-每个 Agent 只负责一项明确的业务任务。如果一个 Agent 的逻辑越来越复杂，应考虑拆分为多个子 Agent。
+- 安全边界（只读优先、单条 SQL、禁止多语句）写在基座，所有模式继承。
+- 模式片段只写「该模式额外要做什么」，不要复制基座。
+- 改完提示词，Agent 指纹会变化并自动重建；不需要手动重启。
+- 提示词是行为契约：新增限制要同步更新本文档与 `docs/advanced/security.md`。
 
-### 2. 错误处理
+## 5. 新增 Skill
 
-Agent 的异常不应导致整个工作流崩溃。使用状态字段传递错误信息，由 Orchestrator 决定如何处理：
+Skill 是「带说明的能力包」，分两类：
 
-```python
-async def run(self, state: AgentState) -> dict:
-    try:
-        result = await self._do_work(state)
-        return {"result": result, "error_message": None}
-    except Exception as e:
-        logger.error(f"[{self.__class__.__name__}] 执行失败: {e}")
-        return {"error_message": str(e)}
+| 类型 | 注册方式 | 运行时行为 |
+|---|---|---|
+| 纯说明型 | `app/skills/skills/<id>/SKILL.md` 或 `configs/skills.json` | 说明注入 system prompt，不增加工具 |
+| 可执行型 | 在 `app/agents/skills.py::AVAILABLE_SKILLS` 注册函数 | 函数作为工具挂载 |
+
+目录约定：
+
+```text
+backend/app/skills/skills/<skill_id>/
+  SKILL.md          # 必须：name / description / 使用说明
+  scripts/...       # 可选：被 Skill 调用的脚本
 ```
 
-### 3. 可观测性
+`core/skills_registry.py` 合并三源（configs / 磁盘 / catalog / 插件），按 `disk > config > catalog` 去重，5s mtime 缓存。磁盘上新增目录无需登记即可出现在列表里。
 
-关键步骤输出日志，便于调试和监控：
+### 个人与全局启停
 
-```python
-import logging
-logger = logging.getLogger(__name__)
+- 管理员改全局：`PUT /api/v1/config/skills/{id}`
+- 用户改个人：`PUT /api/v1/config/preferences`
+- 本轮显式选择：请求体 `skills: ["id"]`
 
-async def run(self, state: AgentState) -> dict:
-    logger.info(f"[{self.__class__.__name__}] 开始执行, query={state['user_query'][:50]}")
-    # ... 执行逻辑 ...
-    logger.info(f"[{self.__class__.__name__}] 执行完成, 耗时={elapsed:.2f}s")
+三者取交集后才进入 Agent 装配。
+
+## 6. 新增插件子代理
+
+插件目录：
+
+```text
+backend/app/plugins/<plugin_id>/
+  plugin.json
+  agents/<agent>.md       # 子代理说明（frontmatter: name/description）
+  skills/<skill>/SKILL.md
+  commands/<cmd>.md
+  hooks/...
 ```
 
-### 4. 避免副作用
+`core/plugins.py` 负责安装、启停与解析；`agent_factory._plugin_subagents()` 把启用插件的 `agents/*.md` 转成 deepagents `SubAgent`，通过 `task` 工具委派。
 
-Agent 函数应该是 **纯数据转换**：输入 State，输出 State 的部分更新。避免直接操作数据库、文件系统等外部资源（由专门的工具/服务层处理）。
+注意：
 
-### 5. LLM 调用优化
+- 子代理的 prompt 不能为空（deepagents 0.7 的默认 base prompt 为空）。
+- hooks 默认关闭；开启后 5s 超时，失败不阻断对话。
+- 插件内 Skill 以 `plugin:skill` 命名空间并入技能目录。
 
-- **复用 LLM 客户端**：通过依赖注入共享同一个 LLM 客户端实例
-- **控制 Token 消耗**：传给 LLM 的 Schema 信息应精简，只包含相关表和字段
-- **设置超时**：LLM 调用设置合理的超时（建议 30s），避免长时间阻塞
+## 7. MCP 接入
 
----
+- 配置：`configs/mcp_servers.json` 或配置中心。
+- 工具命名：`mcp_{server}_{tool}`。
+- 本轮启用：请求体 `mcp_servers: ["server_id"]`。
+- 握手失败只跳过该 server，不影响主流程。
 
-## AgentState 字段速查
+## 8. 请求级上下文
 
-| 字段 | 类型 | 读写节点 | 说明 |
-|------|------|---------|------|
-| `user_query` | str | 全部（只读） | 用户原始问题 |
-| `intent` | str | Orchestrator | 意图分类 |
-| `rag_context` | str | RAG Agent | 检索到的知识 |
-| `table_schemas` | str | Schema Agent | 表结构 DDL |
-| `generated_sql` | str | SQL Coder | 生成的 SQL |
-| `sql_risk_level` | str | Security Agent | 风险等级 |
-| `query_result` | list | Execute Node | 查询结果 |
-| `analysis_insights` | str | Analyst Agent | 分析洞察 |
-| `chart_config` | dict | Reporter Agent | ECharts 配置 |
-| `approval_required` | bool | Security Agent | 是否需要审批 |
-| `error_message` | str | 任意节点 | 错误信息 |
+`core/request_context.py` 把下列内容装配成一段 system 上下文：
 
----
+- 附件（文本类抽取 1500 字预览）
+- 引用（表引用会附带「先 get_table_schema」提示）
+- 词槽
+- 本轮能力说明
+- 指定的子代理 / 斜杠命令
 
-## 测试 Agent
+新增请求字段时，需要同时改：
 
-```python
-# backend/tests/test_agents/test_data_quality.py
+1. `ChatRequest`（`api/v1/chat.py`）
+2. `request_context` 的装配逻辑
+3. 前端 `build_request_context`
+4. 本文档与 [对话接口](../api/chat-api.md)
 
-import pytest
-from app.agents.data_quality import DataQualityAgent
-from app.graph.state import AgentState
-
-@pytest.mark.asyncio
-async def test_data_quality_with_null_values():
-    agent = DataQualityAgent(llm=None, config={})
-
-    state = AgentState(
-        user_query="测试查询",
-        query_result=[
-            {"name": "张三", "phone": "13800138000"},
-            {"name": "李四", "phone": None},       # 缺失值
-            {"name": "", "phone": "13900139000"},  # 空名称
-        ]
-    )
-
-    result = await agent.run(state)
-
-    assert "quality_report" in result
-    assert "缺失值" in result["quality_report"]
-    assert "phone: 1 行缺失" in result["quality_report"]
-```
+## 9. 测试与验收
 
 ```bash
-# 运行测试
 cd backend
-uv run pytest tests/test_agents/test_data_quality.py -v
+.venv/Scripts/python.exe -m pytest tests/ -q     # 当前 72 项
 ```
 
----
+重点覆盖：
 
-## 开发检查清单
+- `test_harness_assembly.py`：工具集、中间件、指纹、子代理
+- `test_sql_guardrails.py`：SQL 闸门与资源护栏
+- `test_context_budget.py`：裁剪与摘要
+- `test_event_projection.py`：事件 → 消息投影
 
-新增 Agent 时，请确认以下事项：
+但**单测不是门禁**。涉及真实链路的改动必须走一次真实 SSE：
 
-- [ ] 创建 `backend/app/agents/<agent_name>.py`，实现 `BaseAgent` 子类
-- [ ] 在 `backend/app/graph/workflow.py` 中添加节点函数和 Graph 节点
-- [ ] 调整 Graph 的条件边/普通边，将新节点放入合理的执行位置
-- [ ] 如需新增状态字段，更新 `backend/app/graph/state.py` 的 `AgentState`
-- [ ] 如需向前端发送事件，在 `backend/app/api/v1/chat.py` 中添加 SSE 事件
-- [ ] 在前端 `useSSE.ts` 中注册事件监听
-- [ ] 编写单元测试，验证 Agent 的正常流程和异常流程
-- [ ] 关键步骤添加日志，便于调试
+```text
+thread_id → reasoning? → tool_call → sql → result → token → usage → done
+```
+
+历史经验：温度硬编码、事件字段名不匹配、checkpointer 缺失、reasoning 被适配层丢弃，都是单测全绿但真实链路炸。
+
+## 10. 常见坑
+
+| 坑 | 规避 |
+|---|---|
+| 改了 SOP 但进程里还是旧行为 | 确认改动进了 `_agent_spec()`；指纹覆盖不到的参数等于没改 |
+| 工具 docstring 写得比实现好 | 模型会按 docstring 调，必须同步实现 |
+| 新增工具后没进 `get_data_tools()` | Agent 看不到它 |
+| 在工具里直接 `yield` SSE | 工具只返回数据，事件由 `sse_bridge` 负责 |
+| 用 `os.getenv` 读配置 | `.env` 只灌进 `settings`，读不到；统一用 `settings` / 配置中心 |
+| 改 `core/llm.py` 的 reasoning 补丁 | 模块加载期执行，必须整进程重启 |

@@ -1,5 +1,8 @@
 # 工作流与状态机详解
 
+> **已归档**：2026-11-12 · **原因**：描述已归档的 legacy 13 节点工作流 · **替代**：[架构设计](../guide/architecture.md) · [运行时与流式协议](../guide/runtime.md)
+
+
 本文档详细描述 LangGraph 工作流的 `AgentState` 字段定义、节点拓扑、实时任务清单、SSE 流式架构及 Human-in-the-loop 中断/恢复流程。
 
 > **最后更新**: 2026-06-26 — 反映 clarify_plan 合并、node_started 实时推送、任务清单 UI 等最新优化。

@@ -1,5 +1,8 @@
 # RAG 与知识库配置
 
+> **状态**：现行 · **最后核对**：2026-11-12
+> **核对依据**：`backend/app/rag/*`、`backend/app/knowledge/*`、`backend/app/api/v1/knowledge_api.py`、`backend/app/core/config.py`。
+
 DataAgent Pro 的知识库由「共享 Wiki + 个人文档 + 空间 ACL」组成，使用 Milvus
 存储向量、DashScope 生成 embedding。与旧版单 collection RAG 相比，当前版本支持
 空间隔离、版本发布、引用和回滚。

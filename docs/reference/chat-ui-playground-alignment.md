@@ -1,5 +1,8 @@
 # 对话界面对齐官方样板间规范
 
+> **状态**：现行（参考规范） · **最后核对**：2026-11-12
+> **核对依据**：`frontend-react/src/pages/Chat.tsx`、`components/chat/*`。
+
 > 基线：Ant Design X 2.9 官方「模型样板间 → 独立式（独立 WebApp 模式）」
 > 文档地址：<https://x.ant.design/docs/playground/independent-cn>
 > 适用范围：`frontend-react/src/pages/Chat.tsx` 及其 `components/chat/*`
@@ -16,7 +19,7 @@
 | `side`（280px） | `components/chat/ChatSidebar.tsx` | `colorBgLayout` 80% 透明，可折叠为 48px 图标条；<1024px 默认折叠 |
 | logo 区 | 侧栏顶部品牌标识 + 折叠按钮 | 官方为 logo + 名称 |
 | `Conversations` | 同名组件（`groupable` + `creation` + `menu`） | 会话按「今天/昨天/更早」分组；菜单扩展「重命名 / 长期目标 / 删除」 |
-| `sideFooter` | 侧栏底部账户区 | 头像 + 用户名 + 明暗主题切换 |
+| `sideFooter` | 侧栏底部账户区 | 头像 + 用户名（单深色主题，无主题切换） |
 | `chat`（flex column, justify-between） | `pages/Chat.tsx` 中列 | — |
 | `chatList`（flex-1，overflow-y auto，居中） | `MessageList` / `WelcomePanel` | 消息容器 `max-width: 940` |
 | `chatSender`（底部固定区） | `SenderInput` + `StatBar` | 读数条贴近输入区下方，宽度与 Sender 对齐（840） |
@@ -78,7 +81,7 @@
 | 图表 | `ChartView.tsx` 按模式注入轴标签/图例/分隔线配色 |
 | 语言包 | `locale/index.ts` 合并 antd 与 Ant Design X 官方 zh_CN，注入 `ConfigProvider` 与 `XProvider` |
 
-暗色为默认，亮色为可切换增强；所有颜色一律走 CSS 变量或 antd 令牌，禁止组件内硬编码色值。
+单深色主题（无亮色切换）；所有颜色一律走 CSS 变量或 antd 令牌，禁止组件内硬编码色值。
 
 ## 7. 与官方不同的业务扩展（有意为之）
 
@@ -90,7 +93,7 @@
 ## 8. 修改 UI 时的检查清单
 
 - [ ] 是否复用了 antd / Ant Design X 现成组件，而非自绘按钮或输入框
-- [ ] 新颜色是否走 CSS 变量 / antd 令牌（明暗两套都要成立）
+- [ ] 新颜色是否走 CSS 变量 / antd 令牌（单深色主题下成立）
 - [ ] 是否影响步骤链折叠语义与并行 `step_id` 分槽
 - [ ] 流式态（`streaming` / `ant-bubble-content-updating`）是否仍然正确
 - [ ] 窄屏（<1024px）侧栏折叠后是否仍可用

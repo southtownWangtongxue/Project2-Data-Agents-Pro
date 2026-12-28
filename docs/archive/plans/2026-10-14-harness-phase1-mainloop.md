@@ -1,5 +1,8 @@
 # Harness Phase 1 主循环接入实施计划
 
+> **已归档**：2026-11-12 · **原因**：Phase 1 主循环实施计划，已完成 · **替代**：[运行时与流式协议](../guide/runtime.md)
+
+
 > **For Claude:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task.
 
 **Goal:** 装配 Harness 主循环(deepagents create_agent + Phase 0 工具与安全闸),把智能体事件桥接进现有 18 类 SSE 协议,前端步骤链改 todo 驱动;以影子双跑比对验证产出,全程默认行为不变。

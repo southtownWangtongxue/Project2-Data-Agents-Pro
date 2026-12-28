@@ -25,7 +25,7 @@
 
 ## ✨ 特性
 
-- 🤖 **多智能体协作架构（Harness 模式）**：编排 Agent + 专家 Worker（Schema / SQL Coder / Security / Analyst / Reporter / RAG / Misc），自动意图路由与任务分解。
+- 🤖 **Harness 主 Agent 自主循环**：一个主 Agent 自行决定调用哪些工具（查表结构 / 执行 SQL / 检索知识库 / 生成图表），中间件负责 Todo、上下文压缩与 SQL 安全闸；插件可挂子代理。
 - 💬 **自然语言对话式分析（Text-to-SQL）**：把"统计各表数据量"这类问题自动转换为方言特定的 SQL（MySQL / PostgreSQL / Oracle / SQL Server）。
 - 🔒 **"读数据随意，改数据必批"**：写类 SQL（INSERT/UPDATE/DELETE/DROP）自动拦截并进入人工审批流，敏感字段（手机号/身份证）自动脱敏。
 - 📊 **即时可视化与导出**：自动生成 ECharts 图表配置，支持 Excel / CSV 导出。
@@ -53,40 +53,30 @@
 
 ## 🏗️ 系统架构
 
-**控制面 + 数据面 + 专家 Worker（Harness Pattern）**
+**单主 Agent + 工具/中间件（Harness Pattern）**
 
 ```
 用户自然语言
      │
      ▼
 ┌──────────────────────────────────────────────────────────┐
-│                      Orchestrator Agent                     │
-│              意图解析 · 任务分解 · 动态路由 · 状态管理         │
+│                    Harness 主 Agent                        │
+│   理解问题 · 选工具 · 读结果 · 决定继续/收尾（deepagents）   │
 └──────────────────────────────────────────────────────────┘
      │
-     ├─ 通用/闲聊 ──────────────► Misc Agent ──────► 流式输出
+     ├─ get_table_schema ──► run_sql ──► make_chart
+     │        │                 │
+     │        │                 ├─ 只读 ──► 直接执行 ──► 分析/表格/图表
+     │        │                 └─ 写类 ──► SQL 闸门 ──► 对话内审批 ──► 执行/拒绝
+     │        │
+     │        └─ search_knowledge / retrieve_knowledge ──► 带引用回答
      │
-     └─ 数据分析 ──► Schema Agent (动态加载表结构)
-                       │
-                       ▼
-                   SQL Coder Agent (方言 SQL + 自纠错重试)
-                       │
-                       ▼
-                  Security Agent (读/写分类)
-                       ├─ SELECT ─► 执行 SQL ─► Analyst Agent (统计/同比/环比/异常)
-                       │                │
-                       │                ▼
-                       │           Reporter Agent (ECharts / Excel / CSV)
-                       │                │
-                       │                ▼
-                       │           流式输出 ◄── 思维链可视化
-                       │
-                       └─ 写类 DML/DDL ─► 挂起 Graph ─► 审批流 ─► 管理员通过/拒绝
+     └─ 闲聊/常识 ──► 直接回答
 ```
 
-工作流以 **LangGraph 1.x 状态图**实现，通过 Redis `checkpointer` 持久化中断状态（默认 TTL 1 小时），支持 Human-in-the-Loop 的 interrupt / resume。
+主循环由 **deepagents `create_deep_agent`** 装配，通过 Redis `checkpointer` 保存中断状态（TTL 1 小时），支持 Human-in-the-Loop 的 interrupt / resume。中间件包括 TodoList、Filesystem 白名单、上下文裁剪、摘要与 SQL 闸门；`graph/` 的 13 节点编排已归档，仅 `HARNESS_MODE=off` 时回退。
 
-此外，项目借鉴 **DeepSeek Harness** 的工程设计，落地了事件溯源（会话 append-only 事件日志 + 投影 + Fork）、分层提示词组装、能力接缝（search/storage 后端可替换）与类型化流式协议四项能力，均以 feature flag 门控灰度（详见 `docs/reference/harness-landing-gap-analysis.md`）。
+事件溯源（append-only 会话事件 + 投影 + Fork）、能力接缝与类型化流式协议已在代码中落地，细节见 [架构设计](docs/guide/architecture.md)。
 
 ### 知识库与 ACL
 
@@ -310,7 +300,7 @@ DataAgent-Pro/
 | 方法 | 路径 | 说明 |
 |---|---|---|
 | `POST` | `/api/v1/chat/completions` | 核心对话（SSE：文本 / 图表配置 / 中间状态） |
-| `POST` | `/api/v1/chat/approve` | 对话内审批决策（高危 SQL，流内挂起后恢复续流） |
+| `POST` | `/api/v1/approve` | 对话内审批决策（高危 SQL，流内挂起后恢复续流） |
 | `POST` | `/api/v1/chat/cancel` | 中断 Agent 执行 |
 | `GET` | `/api/v1/chat/sessions` | 会话列表（支持 `limit/offset/archived`）/ 详情 / 重命名 / 删除 |
 | `PATCH` | `/api/v1/chat/sessions/{id}/archive` | 归档 / 恢复（前端当前不展示，接口保留） |
@@ -337,16 +327,15 @@ SSE 事件类型（20 类，只增不改）：`thread_id` · `status` · `thinki
 
 ## 📚 文档
 
-完整文档（需求规格、配置体系、开发计划）基于 VitePress 构建，位于 `docs/`：
+完整文档基于 VitePress 构建，位于 `docs/`：
 
-- **项目交接文档**（架构现状 / 踩坑 / 待办）：`docs/HANDOVER.md`
-- **Harness 架构落地差距分析**：`docs/reference/harness-landing-gap-analysis.md`
-- **智能体协作指南**（跨工具通用）：`AGENTS.md` · Claude 专属：`CLAUDE.md`
+- **项目交接**（当前状态 / 已知缺口 / 约定）：`docs/HANDOVER.md`
+- **架构与运行时**：`docs/guide/architecture.md` · `docs/guide/runtime.md`
+- **API 与安全**：`docs/api/introduction.md` · `docs/api/chat-api.md` · `docs/advanced/security.md`
 - **知识库 GitOps / 权限**：`docs/knowledge/openwiki.md` · `docs/knowledge/permissions.md`
-- **RAG 配置**：`docs/advanced/rag-config.md`
-- 对话渲染层重构设计（归档）：`docs/archive/plans/2026-10-12-chat-antdx-refactor-design.md`
-- 对话界面对齐官方样板间规范：`docs/reference/chat-ui-playground-alignment.md`
-- 需求规格说明书、配置体系说明书：`docs/`
+- **文档系统与写作规范**：`docs/develop/documentation.md`
+- **智能体协作指南**：`AGENTS.md` · Claude 专属：`CLAUDE.md`
+- 历史计划/测试报告/差距分析：`docs/archive/`（索引见 `docs/archive/index.md`）
 
 本地预览文档：
 

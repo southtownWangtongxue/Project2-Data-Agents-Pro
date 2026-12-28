@@ -1,5 +1,8 @@
 # Harness Phase 0 工具层实施计划
 
+> **已归档**：2026-11-12 · **原因**：Phase 0 工具层实施计划，已完成 · **替代**：[Agent 开发指南](../develop/agent-dev.md)
+
+
 > **For Claude:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task.
 
 **Goal:** 把现有 agents 能力封装为 Harness 外围工具(4 个数据工具 + SQL 安全闸纯函数 + 安全闸中间件),全部 TDD,不动主线、不改变任何现有行为。

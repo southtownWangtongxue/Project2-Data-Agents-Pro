@@ -1,5 +1,8 @@
 # 知识库空间与权限
 
+> **状态**：现行 · **最后核对**：2026-11-12
+> **核对依据**：`backend/app/knowledge/access.py`、`backend/app/api/v1/knowledge_api.py`、`backend/app/models/knowledge.py`。
+
 ## 空间类型
 
 | 类型 | 典型用途 | 默认可访问 |

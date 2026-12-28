@@ -1,293 +1,156 @@
 # 安全机制与审批流
 
-DataAgent Pro 以 **"读数据随意，改数据必批"** 为核心安全原则，通过多层安全机制保障业务数据安全。
+> **状态**：现行 · **最后核对**：2026-11-12
+> **核对依据**：`backend/app/agents/security.py`、`harness/sql_gate.py`、`harness/sql_gate_middleware.py`、`core/approval_policy.py`、`api/v1/approve.py`、`harness/tools/data_tools.py`。
+> 本文只描述**代码里真实存在**的控制；未接线的能力会明确标注为缺口。
 
----
+## 1. 安全原则
 
-## 安全架构总览
+**读数据随意，改数据必批。**
 
-```
-用户输入自然语言
-      │
-      ▼
-┌─────────────┐
-│  SQL Coder   │  生成 SQL
-└──────┬──────┘
-       ▼
-┌─────────────────────────────────────┐
-│       Security Agent 双重审计        │
-│  ┌──────────┐     ┌──────────┐      │
-│  │ 正则快速筛 │ ──→ │ LLM 精判  │      │
-│  └──────────┘     └──────────┘      │
-└──────────────┬──────────────────────┘
-               ▼
-      ┌────────┴────────┐
-      ▼                 ▼
-  ┌───────┐       ┌──────────┐
-  │ SELECT │       │ INSERT    │
-  │ (读)   │       │ UPDATE    │
-  │ 自动   │       │ DELETE    │
-  │ 执行   │       │ DROP 等   │
-  └───┬───┘       │ (写/DDL)  │
-      ▼           │ 触发审批  │
-  ┌──────────┐    └─────┬────┘
-  │ 数据脱敏  │          ▼
-  │ (结果)   │    ┌──────────┐
-  └────┬─────┘    │ Graph 中断│
-       ▼          │ 推送审批  │
-  ┌──────────┐    └─────┬────┘
-  │ 返回用户  │          ▼
-  └──────────┘    ┌──────────────┐
-                  │ 管理员审批    │
-                  │ 通过 → 执行  │
-                  │ 驳回 → 拒绝  │
-                  └──────────────┘
+只读查询（SELECT / WITH / SHOW / DESCRIBE / EXPLAIN 等）自动执行；写类 SQL（DML / DDL / 权限操作）进入人工审批；无法判定的语句按 `deny` 处理（deny-by-default）。
+
+## 2. 四层防线
+
+```text
+① 能力隔离   模型只能通过工具触达数据库，没有隐式连接句柄
+② SQL 闸门   classify_sql → approval_policy 档位 → allow / ask / deny
+③ 提示词     SOP 要求只读优先、单条 SQL、禁止多语句
+④ 审计       审批动作写 approval_records；知识库操作写 kb_audit
 ```
 
----
+## 3. SQL 分类（`classify_sql`）
 
-## 双层 SQL 审计
+实现：`backend/app/agents/security.py`。不是“正则命中写关键词”的简单判断，而是**只读白名单 + 多语句逐条检查**：
 
-### 第一层：正则快速筛
+1. 按分号拆分多语句；任一条不命中只读白名单 → `dangerous`。
+2. 只读白名单：`SELECT / WITH / SHOW / DESCRIBE / DESC / EXPLAIN / VALUES / TABLE`。
+3. 检查只读语句内的写特征（`INTO`、`OUTFILE`、`FOR UPDATE` 等）→ `dangerous`。
+4. 含风险信号（如 `SLEEP`、`XP_CMDSHELL`）时调用 LLM 二次确认；**LLM 只能升级为高危，不能降级为安全**。
+5. 空语句由 `run_sql` 直接拒绝；分类过程异常或分类结果非法 → `deny`（deny-by-default）。
 
-用正则表达式快速判断 SQL 的操作类型，作为第一道防线：
+返回结构：
 
-```python
-import re
-
-# 写操作关键词匹配
-WRITE_PATTERNS = [
-    r'\bINSERT\s+INTO\b',
-    r'\bUPDATE\b',
-    r'\bDELETE\s+FROM\b',
-    r'\bDROP\s+(TABLE|DATABASE|INDEX)\b',
-    r'\bALTER\s+(TABLE|DATABASE)\b',
-    r'\bTRUNCATE\b',
-    r'\bCREATE\s+(TABLE|DATABASE|INDEX)\b',
-    r'\bGRANT\b',
-    r'\bREVOKE\b',
-]
-
-def regex_classify(sql: str) -> str:
-    """正则快速分类 SQL"""
-    sql_upper = sql.upper()
-    for pattern in WRITE_PATTERNS:
-        if re.search(pattern, sql_upper):
-            return "write"
-    return "read"
-```
-
-### 第二层：LLM 精判
-
-正则可能产生误判（如注释中包含 "DELETE" 字样的 SELECT 语句），因此需要 LLM 做语义二次确认：
-
-```python
-async def llm_classify(sql: str) -> dict:
-    """LLM 语义分析 SQL 风险等级"""
-    prompt = f"""
-    请分析以下 SQL 语句的操作类型和风险等级。
-
-    SQL:
-    ```
-    {sql}
-    ```
-
-    请返回 JSON：
-    {{
-      "operation_type": "read/write/dangerous",
-      "risk_level": "low/medium/high/critical",
-      "reason": "分析理由",
-      "tables_affected": ["表名列表"]
-    }}
-
-    分类标准：
-    - read: 仅 SELECT 查询，不修改数据
-    - write: INSERT / UPDATE / DELETE 等修改数据的操作
-    - dangerous: DROP / TRUNCATE / ALTER 等结构变更操作
-    """
-    response = await llm.invoke(prompt)
-    return parse_classification(response)
-```
-
-### 双重判定逻辑
-
-```python
-def classify_sql(sql: str) -> SecurityResult:
-    """综合双层判定 SQL 安全等级"""
-    # 第一层：正则快速筛
-    regex_risk = regex_classify(sql)
-
-    if regex_risk == "read":
-        # 正则判定为读，不调用 LLM（节省资源）
-        return SecurityResult(risk_level="read", audit_comment="正则判定为只读查询")
-
-    # 第二层：LLM 精判
-    llm_result = await llm_classify(sql)
-
-    if llm_result.operation_type == "write":
-        return SecurityResult(risk_level="write",
-                             audit_comment=llm_result.reason)
-    else:
-        # LLM 判定实际为只读（正则误判），放行
-        return SecurityResult(risk_level="read",
-                             audit_comment="LLM 判定为只读查询（正则误判已纠正）")
-```
-
----
-
-## 数据脱敏
-
-在返回查询结果给用户之前，对敏感字段进行脱敏处理。
-
-### 脱敏规则
-
-| 字段类型 | 匹配规则 | 脱敏方式 | 示例 |
-|---------|---------|---------|------|
-| 手机号 | `1[3-9]\d{9}` | 中间 4 位打码 | `138****1234` |
-| 身份证号 | `\d{17}[\dXx]` | 保留前 6 后 4 位 | `320100********1234` |
-| 邮箱 | `[\w.-]+@[\w.-]+` | 用户名部分打码 | `abc***@example.com` |
-| 银行卡号 | `\d{16,19}` | 保留后 4 位 | `****1234` |
-
-### 实现
-
-```python
-# backend/app/core/security.py
-
-import re
-
-MASK_RULES = [
-    {
-        "name": "手机号",
-        "pattern": re.compile(r'(1[3-9]\d)\d{4}(\d{4})'),
-        "replacement": r'\1****\2',
-        "fields": ["phone", "mobile", "tel", "telephone", "contact"]
-    },
-    {
-        "name": "身份证",
-        "pattern": re.compile(r'(\d{6})\d{8}(\d{4})'),
-        "replacement": r'\1********\2',
-        "fields": ["id_card", "id_number", "identity", "idcard"]
-    },
-    {
-        "name": "邮箱",
-        "pattern": re.compile(r'([\w.-]{3})[\w.-]*(@[\w.-]+)'),
-        "replacement": r'\1***\2',
-        "fields": ["email", "mail", "e_mail"]
-    },
-]
-
-def mask_sensitive_data(columns: list, rows: list) -> list:
-    """对查询结果中的敏感字段进行脱敏"""
-    masked_rows = []
-    for row in rows:
-        masked_row = {}
-        for col_name, value in row.items():
-            if value and isinstance(value, str):
-                for rule in MASK_RULES:
-                    if col_name.lower() in rule["fields"]:
-                        value = rule["pattern"].sub(rule["replacement"], value)
-                        break
-            masked_row[col_name] = value
-        masked_rows.append(masked_row)
-    return masked_rows
-```
-
----
-
-## 审批流配置
-
-### 审批触发条件
-
-在 `backend/app/core/config.py` 中配置审批流行为：
-
-```python
-APPROVAL_CONFIG = {
-    # 需要审批的操作类型
-    "require_approval_for": ["write", "dangerous"],
-
-    # 审批超时时间（秒）
-    "approval_timeout": 3600,  # 1 小时
-
-    # 超时后的默认行为
-    "timeout_action": "reject",  # reject / auto_approve
-
-    # 白名单：特定表/操作的审批豁免
-    "approval_whitelist": {
-        "tables": [],  # 例如 ["audit_log"] 审计日志表可豁免
-        "users": [],   # 特定用户可豁免审批
-    },
-
-    # 审批通知方式（预留）
-    "notify_channels": ["web", "wechat_work"],  # 网页 + 企业微信
+```json
+{
+  "category": "safe | dangerous",
+  "risk_level": "dml | ddl | admin",
+  "method": "whitelist | write-hint | whitelist+llm",
+  "reason": "..."
 }
 ```
 
-### 审批流状态机
+## 4. 审批档位
 
-```
-  ┌──────┐          ┌─────────┐         ┌──────────┐
-  │ idle │ ────────→│ pending │────────→│ approved │──→ 执行 SQL
-  └──────┘  写操作   └────┬────┘  通过    └──────────┘
-                          │
-                          │ 驳回
-                          ▼
-                     ┌──────────┐
-                     │ rejected │──→ 通知用户，不执行
-                     └──────────┘
-```
+`backend/configs/approval_policy.json`，由 `core/approval_policy.py` 读取并热更新：
 
----
+| 档位 | 自动放行 | 仍需审批 |
+|---|---|---|
+| `read_only`（默认，最严） | 只读 | 所有 DML / DDL / 权限操作 |
+| `workspace_write` | 只读 + DML | DDL / 权限操作 |
+| `full_access` | 全部 | 无（切换需 `confirm=true`） |
 
-## 并发限流
+接口：`GET/PUT /api/v1/approve/policy`。`full_access` 是高危档位，必须二次确认。
 
-防止单个用户过度消耗 LLM 资源：
+## 5. 闸门决策
+
+`harness/sql_gate.py` 是纯函数：
 
 ```python
-# FastAPI 中间件 — 基于 Redis 的滑动窗口限流
-from fastapi import Request, HTTPException
-import redis
-import time
-
-RATE_LIMIT_CONFIG = {
-    "window_size": 60,     # 窗口大小（秒）
-    "max_requests": 10,    # 每窗口最多请求数
-}
-
-async def rate_limit_middleware(request: Request, call_next):
-    user_id = request.headers.get("X-User-ID", "anonymous")
-    redis_key = f"rate_limit:{user_id}"
-    current_count = redis_client.incr(redis_key)
-    if current_count == 1:
-        redis_client.expire(redis_key, RATE_LIMIT_CONFIG["window_size"])
-    if current_count > RATE_LIMIT_CONFIG["max_requests"]:
-        raise HTTPException(status_code=429, detail="请求过于频繁，请稍后再试")
-    return await call_next(request)
+decide_sql_gate(classification, tier) -> "allow" | "ask" | "deny"
 ```
 
----
+- 分类结果非法 → `deny`；
+- `safe` → `allow`；
+- `dangerous` 且风险等级在当前档位自动放行集合 → `allow`；
+- 否则 → `ask`。
 
-## 安全最佳实践
+`SqlGateMiddleware` 只拦截 `run_sql`；其他工具不经过审批。
 
-1. **数据库专用账号**：为 DataAgent 创建最小权限的只读账号
-2. **网络隔离**：数据库部署在内网，仅后端服务可访问
-3. **日志审计**：记录所有 SQL 执行日志（执行人、时间、SQL 内容、结果）
-4. **定期审查**：定期审查审批日志，发现异常访问模式
-5. **敏感数据不落盘**：查询缓存仅在 Redis 中存储，不持久化到磁盘
-6. **环境变量管理**：密码、API Key 等敏感信息通过 `.env` 管理，不提交到 Git
+## 6. 人工审批（HITL）
 
----
+### 6.1 挂起
 
-## SQL 资源护栏
+```text
+run_sql 调用
+  → classify_sql
+  → decide_sql_gate == "ask"
+  → interrupt({type, sql, purpose, reason})
+  → SSE approval_required
+  → 前端审批卡
+```
 
-除读/写分类外，`run_sql` 还限制单次查询的资源占用：
+### 6.2 恢复
+
+`POST /api/v1/approve`：
+
+```json
+{ "task_id": "admin:uuid", "action": "approve | reject | edit", "comment": "...", "edited_sql": "" }
+```
+
+`apply_approval()` 的语义：
+
+| 决策 | 行为 |
+|---|---|
+| `approve` | 原 SQL 执行 |
+| `edit` | 用 `edited_sql` 替换后执行 |
+| `reject` | 返回拒绝原因给模型，SQL 不执行 |
+| 畸形 resume 值 | 按拒绝处理，不在安全核心抛异常 |
+
+Schema 层双保险：`approve` / `reject` 携带 `edited_sql` 会被拒绝（422）；`edit` 不带 `edited_sql` 也会被拒绝。因此审批回传通道**无法夹带任意 SQL**。
+
+### 6.3 同进程约束（重要）
+
+`core/hitl.py` 的 waiter 是**进程内内存字典**，不是 Redis：
+
+- ✅ 单 worker（当前 `uvicorn` 默认）正常；
+- ❌ 多 worker / 多副本时，审批请求可能落到另一个进程，`resolve()` 返回 False，流程会落到 legacy 兜底分支并超时。
+
+横向扩容前必须改为 Redis pub/sub，或用粘性会话把审批请求路由回原进程。**在此之前不要开启多 worker。**
+
+## 7. 资源护栏
+
+`run_sql` 在审批之外还有硬限制：
 
 | 限制 | 行为 |
 |---|---|
-| SQL 为空 / 超过 200,000 字符 | `success=false` |
-| 超过 60 秒 | `success=false`，提示缩小范围 |
-| 超过 200 行 | 只返回前 200 行，`truncated=true` |
+| 空 SQL / 超过 200,000 字符 | `success=false` |
+| 执行超过 60s | `success=false`，提示缩小范围 |
+| 返回超过 200 行 | 只返回前 200 行，`truncated=true` |
 | 输出 JSON 超过 1MB | 逐行回退，`truncated=true` |
 
-`execute_sql(..., max_rows=...)` 使用 `fetchmany`，避免一次把超大结果集读进内存；
-PostgreSQL 尽力设置 `SET LOCAL statement_timeout = 60000`。字段结构保持
-`success/sql/row_count/returned_rows/truncated/columns/rows/duration_ms/error` 不变。
+实现上使用 `fetchmany(MAX_ROWS + 1)`，避免超大结果集一次性读入内存；PostgreSQL 尽力设置 `SET LOCAL statement_timeout = 60000`。返回字段保持：
+
+```text
+success / sql / row_count / returned_rows / truncated /
+columns / rows / duration_ms / error
+```
+
+## 8. 审计
+
+| 事件 | 落点 |
+|---|---|
+| 审批通过 / 驳回 / 越权拒绝 | `approval_records` |
+| 知识库发布 / 回滚 / 成员 / 文档 | `kb_audit` |
+| SQL 闸门决策 | 服务端日志 `[SqlGate]` |
+
+审批审计写失败只告警，不阻断审批主流程。
+
+## 9. 已知缺口（不要当成已实现）
+
+| 缺口 | 现状 | 影响 |
+|---|---|---|
+| 结果脱敏未接线 | `mask_sensitive_data()` 存在于 `agents/security.py`，但 Harness `run_sql` **没有调用** | 查询结果中的手机号/身份证/邮箱不会被自动打码 |
+| HITL 多进程 | waiter 是进程内字典 | 扩容前必须改造 |
+| 写操作实际不可达 | SOP 极强，模型通常拒绝生成写 SQL（历史验证） | 审批卡在真实模型下很少触发；属“过度安全”，不是漏洞 |
+| legacy 路径 | `graph/` 仍有独立安全节点 | 只用于 `HARNESS_MODE=off` 回退 |
+
+> 如果产品决定放开写操作，需要调整 SOP，让模型在用户明确要求时生成写 SQL 交给闸门；否则第 2 层审批形同虚设。
+
+## 10. 部署建议
+
+1. 业务库使用**只读账号**；确需写入时单独授权。
+2. 数据库只开内网，后端是唯一出口。
+3. 生产覆盖 `JWT_SECRET`，修改默认管理员密码。
+4. 反向代理只暴露 80/443。
+5. 审批档位保持 `read_only`，除非有明确的业务授权流程。

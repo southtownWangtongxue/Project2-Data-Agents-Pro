@@ -95,7 +95,7 @@ npm install
 npm run dev                     # 5173；后端地址可用 BACKEND_PORT 覆盖（默认 8001）
 npx tsc -b --pretty false       # 类型检查
 npm run build                   # 生产构建
-npx vitest run                  # 7 passed
+npx vitest run                  # 27 passed
 ```
 
 **Windows 构建坑（实测）**：`vite build` / vitest 可能因沙箱限制无法写系统 `%TEMP%`，
@@ -171,7 +171,7 @@ context{ system_prompt, tool_defs, messages, window, used_pct }
 - **读数据随意，改数据必批**：写类 SQL 必须走 `sql_gate` → 人工审批；正则 + LLM 双重分类。
 - **敏感字段脱敏**（手机号/身份证）后才能返回。
 - **HITL 要求同进程**：`app/core/hitl.py` 的 waiter 是进程内字典；多 worker/多副本前必须改
-  Redis pub/sub 或粘性会话（见 `docs/HANDOVER.md` §5.4）。
+  Redis pub/sub 或粘性会话（见 `docs/advanced/security.md`）。
 - Redis checkpoint TTL 1 小时。
 - **服务由用户掌控**：不要擅自重启用户的后端/前端；代码改动靠 `--reload`，配置改
   `backend/configs/*.json`（watchdog 热更新）。
@@ -183,7 +183,7 @@ context{ system_prompt, tool_defs, messages, window, used_pct }
 ## Verification（门禁）
 
 1. `npx tsc -b --pretty false` + `npm run build`（前端）
-2. `npx vitest run`（7）+ `pytest tests/ -q`（22）
+2. `npx vitest run`（27）+ `pytest tests/ -q`（72）
 3. **MCP 端到端**（chrome-devtools 走真实页面 + 真实 HTTP/SSE/DB）——单测全绿不代表可用，
    本仓库多次出现「单测通过但真实链路炸」。
 
@@ -197,10 +197,9 @@ context{ system_prompt, tool_defs, messages, window, used_pct }
 - **DashScope 免费额度**：2026-10-18 曾 `403 Free quota exhausted`；10-19 已恢复可用。
 - **`reasoning_effort` 上游支持**：已按 `extra_body` 下发，DashScope 兼容模式是否接受待验证；
   不支持时保持空值。
-- **L3 分层提示词**未接入 Harness；**L5 能力接缝** flag 仍休眠（见 gap-analysis §5.6）。
-- **nemotron 跨模型附录**：上游故障阻塞，恢复后跑 `backend/scripts/nemotron_batch.py`。
-- **产品决策**：第 3 层 prompt rules 极强，模型拒绝发写 SQL，审批卡实际不可达（"过度安全"）。
-- 历史遗留开关 `USE_DEEP_AGENT` / `AGENT_LOOP_SHADOW` 仍在代码（见 `docs/NEXT_STEPS.md` 工作线 A）。
+- **L3 分层提示词**未接入 Harness；**L5 能力接缝** flag 仍休眠（见 `docs/HANDOVER.md` 已知缺口）。
+- **结果脱敏未接线**：`mask_sensitive_data()` 存在但 `run_sql` 未调用，不要宣称已自动脱敏。
+- 历史遗留开关 `USE_DEEP_AGENT` 仍有引用（`mode=task` 使用）；`AGENT_LOOP_SHADOW` 已删除。
 
 ## 前端约定（2026-10 定版）
 

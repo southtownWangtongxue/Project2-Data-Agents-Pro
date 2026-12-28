@@ -1,5 +1,8 @@
 # Docker 部署指南（单体镜像）
 
+> **状态**：现行 · **最后核对**：2026-11-12
+> **核对依据**：`Dockerfile`、`docker-compose.yml`、`deploy/nginx.conf`、`deploy/supervisord.conf`、`deploy/entrypoint.sh`。
+
 DataAgent Pro 采用**单体镜像**（前端 + 后端一体）发布：GitHub Actions 自动构建并推送到 Docker Hub，生产环境通过 `docker-compose.yml` 一条命令全量部署（基础设施 + 应用）。
 
 ## 1. 镜像架构
@@ -111,7 +114,7 @@ docker compose ps
 
 - **MCP / LLM / Skill 配置 JSON**：宿主机直接编辑卷中 JSON，或通过前端管理页保存 → 后端 watchdog 检测文件变更 → 内存热更新，**无需重启**。
 - **Skill 安装/卸载**：API 直接写 `agent_skills` 卷（复制/删除目录）+ 更新 `skills.json`，立即落盘。
-- **注意**：DeepAgent 的 skill 工具列表在**首次初始化时**缓存（`get_deep_agent()` 全局单例）。安装新 skill 后，`skills.json` 会热更新，但 **DeepAgent 工具集需重启容器**（`docker compose restart app`）才能加载新工具。配置本身已持久化，重启不丢。
+- **生效方式**：Harness 主路径（`data/report/doc`）按装配指纹重建 Agent，提示词/工具/provider 变化会自动生效；纯说明型 Skill 只改 system prompt。`task` 路径的 DeepAgent 仍是全局单例，新增**可执行** Skill 后建议重启容器（`docker compose restart app`）。配置本身已持久化，重启不丢。
 
 ## 5. 版本升级
 

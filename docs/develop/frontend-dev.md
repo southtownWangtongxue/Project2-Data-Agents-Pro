@@ -1,171 +1,176 @@
 # 前端二次开发指南
 
-> **2026-11-03 现状**：当前维护版本为 `frontend-react/`（React 18.3 + Vite 5 +
-> Ant Design X 2.9），主消息区已改为 `ProcessPanel` 时间线；知识库管理页为
-> `/admin/knowledge`。本文下方涉及 `DataAgentProvider.ts` / `StepChain` 的内容属于
-> 历史实现，阅读时以 `frontend-react/src` 实际代码和 [架构设计](../guide/architecture.md) 为准。
+> **状态**：现行 · **最后核对**：2026-11-12
+> **核对依据**：`frontend-react/src/`、`vite.config.ts`、`package.json`。
+> 当前维护版本是 `frontend-react/`（React 18.3）。`frontend/` 的 Vue 3 版本已冻结（tag `vue-legacy`），不再维护。
 
-本文档面向前端开发者，说明 `frontend-react/` 的架构、关键组件、SSE 事件管线与消息渲染约定。
-
-> **最后更新**: 2026-11-03 — 当前 React 18.3 + Vite 5 + Ant Design X 2.9；Vue 版本冻结归档于 `frontend/`（tag `vue-legacy`）。
-
----
-
-## 技术栈
+## 1. 技术栈
 
 | 技术 | 版本 | 用途 |
-|------|------|------|
-| React | ^18.3（对齐 antdx 2.9 基线） | 视图层 |
-| TypeScript | ~5.6 | 类型安全 |
-| Vite | ^5 | 构建 / 开发服务器 |
-| Ant Design | ^6 | 基础组件与暗色令牌（ConfigProvider） |
-| @ant-design/x | ^2.9 | Bubble.List / Sender / Conversations / Welcome / Prompts / ThoughtChain / Actions |
-| @ant-design/x-sdk | ^2.9 | XStream（SSE 解析） |
-| @ant-design/x-markdown | ^2.9 | 流式 Markdown 渲染 |
-| zustand | ^5 | 领域状态（chat / auth / config） |
-| react-router-dom | ^7 | 路由 |
-| TailwindCSS | ^3.4 | 工具类样式与设计令牌 |
-| echarts-for-react | ^3 | 图表渲染 |
-| vitest | ^2 | 单元测试 |
+|---|---|---|
+| React | 18.3 | 视图层 |
+| TypeScript | 5.6 | 类型检查 |
+| Vite | 5 | 开发服务器 / 构建 |
+| Ant Design | 6 | 基础组件与暗色令牌 |
+| Ant Design X | 2.9 | Conversations / Bubble / Sender / ThoughtChain / x-markdown |
+| zustand | 5 | 领域状态 |
+| ECharts | 5（echarts-for-react） | 图表 |
+| Tailwind CSS | 3.4 | 工具类与设计令牌 |
+| Vitest | 2 | 纯函数单测（当前 27 项） |
 
-## 目录结构
+## 2. 目录结构
 
-```
+```text
 frontend-react/src/
-├── api/client.ts             # fetch 封装 + JWT 读写 + 下载
+├── api/client.ts             # fetch 封装 + JWT + 统一错误
 ├── sdk/
-│   ├── protocol.ts           # 18 类 SSE 事件类型与领域 Msg/Step 类型
-│   ├── DataAgentProvider.ts  # XStream 消费 SSE，逐事件回调
-│   ├── reducer.ts            # 纯函数：SSE 事件 → chat 状态（含审批状态机）
-│   ├── blocks.ts             # 纯函数：消息 → 渲染块（步骤全局聚合）
-│   └── *.test.ts             # vitest：协议 / reducer / blocks / 审批
+│   ├── protocol.ts           # SSE 事件常量与 Msg / Step 类型
+│   ├── DataAgentProvider.ts  # fetch + XStream 消费 SSE
+│   ├── reducer.ts            # 纯函数：事件 → 消息状态
+│   ├── blocks.ts             # 纯函数：消息 → 渲染块（过程类聚合）
+│   ├── history.ts            # 历史消息映射（含 reasoning 合并、turn_index）
+│   ├── approval.ts           # 审批状态机
+│   └── *.test.ts             # vitest
 ├── stores/
-│   ├── chat.ts               # 会话、消息、流编排、排队、取消、导出
+│   ├── chat.ts               # 会话、消息、流编排、排队、取消、用量
 │   ├── auth.ts               # 登录态
-│   └── config.ts             # LLM provider 与思考模式
+│   ├── config.ts             # provider 与思考模式
+│   ├── knowledge.ts          # 知识库管理
+│   ├── admin.ts              # 配置中心
+│   └── theme.ts              # 单深色主题
 ├── pages/
-│   ├── Chat.tsx              # 对话工作台（三段式布局）
+│   ├── Chat.tsx              # 对话工作台
 │   ├── Login.tsx
 │   ├── AdminLayout.tsx
-│   └── admin/                # 模型 / 技能 / MCP / 审批策略配置
+│   └── admin/                # Overview / Llm / Skill / Plugin / Mcp / Approval / Knowledge
 ├── components/
-│   ├── chat/                 # MessageList / MessageItem / StepChain / SenderInput /
-│   │                         # ChatSidebar / WelcomePanel / StatBar / TrajectoryDrawer
-│   │                         # SQLCard / ResultTable / ChartView / ToolCard / ReasoningCard /
-│   │                         # PlanCard / ClarifyCard / ApprovalCard / ErrorCard / SubagentNode
-│   └── bits/                 # TypeText / Aurora / ClickSpark（克制动效点缀）
-├── theme/tokens.ts           # antd 暗色令牌（碳黑 + 品牌紫）
-└── index.css                 # Tailwind 指令 + CSS 变量 + 动画
+│   ├── chat/                 # 见下表
+│   ├── knowledge/            # 空间 / 文档 / 成员 / 版本 / 检索测试
+│   ├── admin/                # CardList 等
+│   ├── bits/                 # Icon / Markdown / reactbits
+│   └── vendor/               # 外部组件源码（reactbits）
+├── theme/tokens.ts           # antd 暗色令牌
+└── index.css                 # CSS 变量 + Tailwind + 动画
 ```
 
-## 核心架构
+### 关键对话组件
 
-### SSE 流式接收（`sdk/DataAgentProvider.ts`）
+| 组件 | 职责 |
+|---|---|
+| `MessageList.tsx` | 消息列表、自动滚动、按轮次过滤 |
+| `MessageItem.tsx` | 按 `Msg.kind` 分发渲染器 |
+| `ProcessPanel.tsx` | 过程类消息（思考 / 工具 / SQL / 结果）统一折叠容器 |
+| `DeepThink.tsx` | 深度思考卡（生成中展开、完成后折叠） |
+| `SQLCard` / `ResultTable` / `ChartView` | SQL、结果表、图表 |
+| `ApprovalCard.tsx` | 审批三态（approve / reject / edit） |
+| `PlanCard` / `ClarifyCard` / `ErrorCard` | 计划、追问、错误 |
+| `SenderInput.tsx` | 输入区（模式、模型、深度思考、附件、@ / 命令） |
+| `ModelSelector.tsx` | 模型选择 + 运行时参数（上下文窗口 / 思考强度） |
+| `StatBar` / `StatPopovers` | 底部读数条与三弹窗 |
+| `TurnNavigator.tsx` | 「第 N/M 轮」切换 |
+| `SessionPickerModal.tsx` | 批量选择 / 删除会话 |
+| `SubagentNode.tsx` | 子代理轨迹展示 |
 
-使用 `XStream`（官方 SSE 解析器）消费 `POST /api/v1/chat/completions` 的响应流，替代手写 buffer 行解析：
+## 3. SSE 数据流
 
-```typescript
-const stream = XStream({
-  transformStream: sseStream,
-  onSuccess: res => { ... },
-})
-
-const response = await fetch(url, {
-  method: 'POST',
-  headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${getToken()}` },
-  body: JSON.stringify(payload),
-  signal,
-})
-
-stream.process({
-  stream: response.body,
-  onEvent: event => onEvent(event as SSEEvent),
-  onError: err => onError(err.message),
-})
+```text
+SenderInput
+  → stores/chat.sendMessage()
+  → DataAgentProvider.streamChat()  (fetch + XStream)
+  → sdk/reducer.applyEvent()        (纯函数，事件 → Msg)
+  → stores/chat 更新 messages / usage / approval
+  → buildBlocks()                   (过程类聚合)
+  → MessageList 渲染
 ```
 
-取消通过 `AbortController` 触发，同时调用 `POST /api/v1/chat/cancel` 通知后端中断图执行。
+### 3.1 事件 → 消息
 
-### 事件分发（`sdk/reducer.ts`）
+| 事件 | 结果 |
+|---|---|
+| `thread_id` | 记录会话 id |
+| `status` | 状态胶囊；审批结果回戳审批卡 |
+| `reasoning` / `thinking` | 思考消息（受 `thinking` 开关控制显示，不丢弃） |
+| `tool_call` / `tool_result` | 工具消息（入参 + 返回摘要） |
+| `sql` / `result` / `chart` | SQL 卡 / 结果表 / 图表 |
+| `plan` | 计划卡（`todos` 驱动：`{id,title,status}`） |
+| `clarification` | 追问卡 |
+| `approval_required` | 审批卡（`pending`） |
+| `token` | 正文增量（按 `step_id` 隔离槽位） |
+| `usage` / `context_compressed` | 非消息，写入 store 供读数条使用 |
+| `title` | 会话标题（`done` 之后） |
+| `error` / `done` | 错误 / 结束 |
 
-事件 → 状态的转换全部收敛在纯函数 `applyEvent(chat, event)`，便于单测；`stores/chat.ts` 只负责网络编排与性能统计。
+**协议只增不改**：新增事件先加 `E` 常量，再在 reducer / store 消费；不要复用旧事件名表达新语义。
 
-| 事件 | 状态变化 |
-|------|----------|
-| `thread_id` | 记录多轮会话 ID |
-| `node_started` | 新建 `Step`（running） |
-| `token` | 按 `step_id` + `channel` 追加到对应正文消息（并行节点隔离槽位） |
-| `reasoning` / `thinking` | 思考内容消息（`thinking_mode` 关闭时仅隐藏不丢弃） |
-| `tool_call` / `tool_result` | 工具卡（结果即正文的 `misc_agent` 降级为状态点） |
-| `sql` / `result` / `chart` | SQL 卡片 / 数据表格 / ECharts 图表 |
-| `plan` / `clarification` | 执行计划卡 / 追问卡（空步骤不渲染） |
-| `approval_required` | 审批卡（`state: pending`，流在断点挂起） |
-| `title` | 会话标题（`done` 之后异步推送，不阻塞结束） |
-| `done` / `error` | 结束 / 错误消息 |
+### 3.2 过程类消息聚合
 
-### 渲染块编排（`sdk/blocks.ts`）
+`blocks.ts` 把连续的 `reasoning / thinking / tool / sql / result` 聚合成一个 `process` 块，由 `ProcessPanel` 折叠展示。`text`、`chart`、`plan`、`clarification`、`approval`、`error` 仍是独立块。
 
-- 用户消息、无 `stepId` 的消息 → 平铺块；
-- 同一 `stepId` 的消息**全局聚合**为一个步骤块（并行 analyst / reporter 交错到达也不会拆成多个步骤头）；
-- 步骤块插入在「该步骤首条消息」出现的位置。
+不要在 `MessageItem` 里再为单个过程消息渲染大卡片——会与 `ProcessPanel` 重复。
 
-## 步骤链（受控折叠）
+### 3.3 历史消息
 
-组件：`components/chat/StepChain.tsx`，视觉对齐官方 `ThoughtChain`。
+`history.ts::mapProjectedMessages` 负责：
 
-语义（已确认，不可回退）：
+- 合并相邻 `reasoning` 片段（旧数据每 2 字一条的修复）；
+- 读取 `turn_index` 生成轮次信息；
+- 把落库的 `tool_chain` 还原为工具消息（含 `args`）。
 
-1. 步骤 `running` → 强制展开；
-2. 步骤 `completed` → 2 秒后自动折叠；
-3. 用户手动点击 → 用户意图优先于自动行为；
-4. 组内固定类型序：思考（reasoning/thinking）→ 工具（tool）→ 正文 / SQL / 结果 / 图表。
+改后端投影字段时，必须同步这里，否则历史会话会出现空白卡或碎片卡。
 
-## 消息渲染
+## 4. 状态管理约定
 
-`MessageItem.tsx` 按 `Msg.kind` 分发到 14 类渲染器：
+- **生成中判断用 `store.isGenerating`**，不要用 `isLoading`（后者也用于历史加载）。
+- 流式 token 追加不能整表替换 messages（会丢并行槽位）；按 `step_id` / `channel` 定位。
+- 取消：`AbortController` + `POST /chat/cancel`，两者都要发。
+- 发送中再次发送进入 `pendingQueue`，不要并发开两条流。
+- `usage.context.window` 是分母；provider 切换后要重新计算。
 
-| kind | 组件 | 说明 |
-|------|------|------|
-| `text`(user) | 气泡（placement=end） | 品牌紫渐变底 |
-| `text`(ai) | `XMarkdown` | `streaming.hasNextChunk` 跟随流式状态 |
-| `sql` | `SQLCard` | `channel=sql` 的逐 token 流式写入 |
-| `result` | `ResultTable` | antd Table + CSV/Excel 导出 |
-| `chart` | `ChartView` | echarts-for-react 懒渲染 |
-| `tool` | `ToolCard` | 紧凑型，可展开详情 |
-| `reasoning` / `thinking` | `ReasoningCard` / 内联 | 跟随 `thinkingModeEnabled` |
-| `plan` | `PlanCard` | 空 `steps` 不渲染 |
-| `clarification` | `ClarifyCard` | 追问选项一键发送 |
-| `approval` | `ApprovalCard` | 通过 / 拒绝 / 意见，调 `/chat/approve` |
-| `error` | `ErrorCard` | 错误码 + 重试 |
-| `status` | 内联状态胶囊 | 紫点脉冲 |
+## 5. 审批交互
 
-## 对话内审批（HITL）
+`ApprovalCard` 支持：
 
-后端在 `GraphInterrupt` 分支发出 `approval_required` 后**保持 SSE 流挂起**，等待审批决策（Redis 通知，超时 5 分钟自动拒绝）；收到决策后以 `Command(resume=...)` 恢复同一条图并继续输出。前端只需渲染审批卡并提交决策，后续事件自然汇入同一条流。
+- `approve`：原样执行；
+- `reject`：拒绝并说明原因；
+- `edit`：修改 SQL 后执行（必须非空）。
 
-安全约束：审批沿用后端 tier 三档权限，非管理员不可自审；提交失败必须显式提示，不得静默。
+提交后不要本地伪造「已通过」；以后端 `status` 事件为准。提交失败必须显式提示，不能静默。
 
-## Store 核心方法（`stores/chat.ts`）
+## 6. 视觉约定（2026-10 定版）
 
-| 方法 | 功能 |
-|------|------|
-| `sendMessage(text, mode?, webSearch?, model?)` | 发送消息 → SSE 流；运行中再发送则入 `pendingQueue` 排队 |
-| `cancelGeneration()` | 中止 SSE + 通知后端取消 |
-| `retryLastMessage()` | 移除最后一轮并重发 |
-| `loadSessions()` / `loadSession(threadId)` | 会话列表 / 历史回放 |
-| `deleteSession()` / `editSessionTitle()` | 会话删除 / 重命名 |
-| `loadSuggestions(force?)` | 建议问题（8s 超时 → 模板兜底） |
-| `resolveApprovalMsg(msgId, state, comment)` | 提交审批决策 |
-| `exportData(data, columns, format)` | 导出 CSV / Excel |
+- **单深色主题**，无亮色切换。层级：`#0a0a0b / #101012 / #141416 / #1c1c1f`；边框 `rgba(255,255,255,0.07)`。
+- **不要新增分隔线**；靠背景明度分层。
+- 图标只走 `<Icon name="..." size={14|16} />`（`components/bits/Icon.tsx` → `@ant-design/icons`）。
+- 字体：`--font-sans`（MiSans VF）、`--font-mono`（JetBrains Mono + MiSans 中文兜底）；最小字号 12px。
+- hover 用背景 `rgba(255,255,255,0.05~0.08)`，不用描边。
+- 动效优先 CSS transform；`prefers-reduced-motion` 下关闭。
 
-## 本地验证
+## 7. 本地开发
 
 ```bash
 cd frontend-react
-npm run dev            # 开发服务器 :5173，/api 代理到 :8000
-npx tsc -b             # 类型检查
-npm run build          # 生产构建
-npx vitest run         # 数据流单测（Provider / reducer / blocks / 审批）
+npm install
+npm run dev          # http://localhost:5173，/api 代理到 BACKEND_PORT（默认 8001）
+npx tsc -b --pretty false
+npm run build
+npx vitest run       # 27 passed
 ```
 
-> 后端服务重启由人工执行；前端改动通过 Vite HMR 自动生效。
+Windows 构建提示：若 `vite build` 因沙箱无法写系统临时目录失败，先把 `TEMP` / `TMP` 指到仓库内目录：
+
+```powershell
+$env:TEMP = "D:\WorkSpace\Project2-Data-Agents-Pro\frontend-react\.esbuild-tmp"
+$env:TMP  = $env:TEMP
+npm run build
+```
+
+`node_modules/.vite` 删不掉时用 `Rename-Item` 移走再启动，不要强行删除。
+
+## 8. 新增一个消息类型
+
+1. `sdk/protocol.ts`：`Msg.kind` 加类型、`SSEEvent` 加字段。
+2. `sdk/reducer.ts`：事件 → `Msg`。
+3. `sdk/blocks.ts`：判断它属于过程类还是独立块。
+4. `components/chat/MessageItem.tsx`：加渲染分支。
+5. `sdk/history.ts`：如果它需要历史回放，补投影映射。
+6. 加一个纯函数单测；再用真实 SSE 验证。

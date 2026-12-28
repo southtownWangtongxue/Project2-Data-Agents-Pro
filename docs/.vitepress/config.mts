@@ -4,8 +4,16 @@ export default defineConfig({
   title: 'DataAgent Pro',
   description: '智能业务数据交互平台文档',
   lang: 'zh-CN',
-  // 归档正文可能含过期相对资源，不参与站点构建；仅保留 archive/README 作索引
-  srcExclude: ['archive/reference/**', 'archive/plans/**', 'archive/root/**', 'archive/superpowers/**', 'superpowers/**'],
+  // 归档正文可能含过期相对资源，不参与站点构建；仅 archive/index.md 作为索引
+  srcExclude: [
+    'archive/reference/**',
+    'archive/plans/**',
+    'archive/root/**',
+    'archive/qa/**',
+    'archive/handover/**',
+    'archive/tests/**',
+    'superpowers/**',
+  ],
   ignoreDeadLinks: [
     /^https?:\/\/localhost/,
     '/archive/index',
@@ -18,7 +26,6 @@ export default defineConfig({
       { text: '使用与集成', link: '/api/introduction' },
       { text: '知识库', link: '/knowledge/openwiki' },
       { text: '二次开发', link: '/develop/frontend-dev' },
-      { text: '质量', link: '/qa/01_功能测试用例集' },
       { text: '归档', link: '/archive/' },
     ],
     sidebar: {
@@ -34,34 +41,28 @@ export default defineConfig({
           text: '理解系统',
           items: [
             { text: '架构设计', link: '/guide/architecture' },
-            { text: '工作流详解', link: '/guide/workflow' },
-            { text: 'Harness 落地差距分析', link: '/reference/harness-landing-gap-analysis' },
+            { text: '运行时与流式协议', link: '/guide/runtime' },
           ],
         },
-      ],
-      '/reference/': [
-        { text: 'Harness 落地差距分析', link: '/reference/harness-landing-gap-analysis' },
-        { text: '对话界面对齐官方样板间', link: '/reference/chat-ui-playground-alignment' },
-        { text: '归档说明', link: '/archive/' },
       ],
       '/api/': [
         {
           text: '使用与集成',
           items: [
-            { text: '鉴权说明', link: '/api/introduction' },
+            { text: 'API 鉴权与访问控制', link: '/api/introduction' },
             { text: '对话与审批接口', link: '/api/chat-api' },
-            { text: '安全与审批流', link: '/advanced/security' },
-            { text: 'RAG 知识库配置', link: '/advanced/rag-config' },
-            { text: '接入新数据库', link: '/advanced/database-access' },
+            { text: '安全机制与审批流', link: '/advanced/security' },
+            { text: 'RAG 与知识库配置', link: '/advanced/rag-config' },
+            { text: '数据库接入与方言扩展', link: '/advanced/database-access' },
           ],
         },
       ],
       '/advanced/': [
-        { text: '鉴权说明', link: '/api/introduction' },
+        { text: 'API 鉴权', link: '/api/introduction' },
         { text: '对话与审批接口', link: '/api/chat-api' },
-        { text: '安全与审批流', link: '/advanced/security' },
+        { text: '安全机制与审批流', link: '/advanced/security' },
         { text: 'RAG 与知识库配置', link: '/advanced/rag-config' },
-        { text: '接入新数据库', link: '/advanced/database-access' },
+        { text: '数据库接入与方言扩展', link: '/advanced/database-access' },
       ],
       '/knowledge/': [
         {
@@ -74,15 +75,19 @@ export default defineConfig({
         },
       ],
       '/develop/': [
-        { text: '前端二次开发', link: '/develop/frontend-dev' },
-        { text: 'Agent 开发指南', link: '/develop/agent-dev' },
-        { text: '对话界面对齐官方样板间', link: '/reference/chat-ui-playground-alignment' },
+        {
+          text: '二次开发',
+          items: [
+            { text: '前端开发指南', link: '/develop/frontend-dev' },
+            { text: 'Agent 开发指南', link: '/develop/agent-dev' },
+            { text: '文档系统与写作规范', link: '/develop/documentation' },
+            { text: '对话界面对齐官方样板间', link: '/reference/chat-ui-playground-alignment' },
+          ],
+        },
       ],
-      '/qa/': [
-        { text: '功能测试用例集', link: '/qa/01_功能测试用例集' },
-        { text: '测试执行报告', link: '/qa/02_测试执行报告' },
-        { text: '对比分析与改进方案', link: '/qa/03_对比分析与改进方案' },
-        { text: '架构专项设计 R12-R23', link: '/qa/04_架构专项设计_R12-R23' },
+      '/reference/': [
+        { text: '对话界面对齐官方样板间', link: '/reference/chat-ui-playground-alignment' },
+        { text: '归档说明', link: '/archive/' },
       ],
       '/archive/': [
         { text: '归档说明', link: '/archive/' },
