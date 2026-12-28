@@ -1,12 +1,61 @@
 {
   "schemaVersion": 1,
-  "generatedBy": "openwiki/0.7.2",
-  "generatedAt": "2026-11-02T00:00:00Z",
-  "pages": [
-    {"path": "index.md", "title": "DataAgent Pro 知识库", "type": "index"},
-    {"path": "concepts/data-dictionary.md", "title": "DataAgent Pro 数据字典", "type": "data-dictionary"},
-    {"path": "concepts/metrics.md", "title": "DataAgent Pro 指标口径", "type": "metric-definition"},
-    {"path": "concepts/sop.md", "title": "DataAgent Pro 运维 SOP", "type": "sop"},
-    {"path": "concepts/architecture.md", "title": "DataAgent Pro 知识库架构", "type": "architecture"}
-  ]
+  "pages": {
+    "/openwiki/architecture/publish-and-ingest-pipeline.md": {
+      "pageVersion": "sha256:e6fd44273268c7ceba759e8c09cb2095438ccbbda5c0039f4878698098109982",
+      "completedBy": "openwiki/0.7.2",
+      "completedRunId": "59ece498-7bc6-4547-a84c-779f849e0a09",
+      "gitHead": "123547a07c824203ca81ca966801230041ed1859",
+      "sourceFingerprint": "sha256:d3542a770cee146cc45087dde6261bc6de1d54b49beda3b3729ed8581f632c10"
+    },
+    "/openwiki/concepts/business-data-model.md": {
+      "pageVersion": "sha256:5996cae07ea8b1934950319a1150c0a75e18ffe0cf80e6f3cb8b75658c99bfb6",
+      "completedBy": "openwiki/0.7.2",
+      "completedRunId": "59ece498-7bc6-4547-a84c-779f849e0a09",
+      "gitHead": "123547a07c824203ca81ca966801230041ed1859",
+      "sourceFingerprint": "sha256:d3542a770cee146cc45087dde6261bc6de1d54b49beda3b3729ed8581f632c10"
+    },
+    "/openwiki/concepts/knowledge-spaces-and-acl.md": {
+      "pageVersion": "sha256:5321f99b069f9a58c0465d61946d6b85fbaa529c6b0ed285cf88b8593b31e6b9",
+      "completedBy": "openwiki/0.7.2",
+      "completedRunId": "59ece498-7bc6-4547-a84c-779f849e0a09",
+      "gitHead": "123547a07c824203ca81ca966801230041ed1859",
+      "sourceFingerprint": "sha256:d3542a770cee146cc45087dde6261bc6de1d54b49beda3b3729ed8581f632c10"
+    },
+    "/openwiki/concepts/metric-definitions.md": {
+      "pageVersion": "sha256:ad4712091e06c25026791a369d0b193eb90e39af6de57e246674b4e855197e91",
+      "completedBy": "openwiki/0.7.2",
+      "completedRunId": "59ece498-7bc6-4547-a84c-779f849e0a09",
+      "gitHead": "123547a07c824203ca81ca966801230041ed1859",
+      "sourceFingerprint": "sha256:d3542a770cee146cc45087dde6261bc6de1d54b49beda3b3729ed8581f632c10"
+    },
+    "/openwiki/integrations/openwiki-ci-update.md": {
+      "pageVersion": "sha256:ddfc6289dd60da08ad79753146485724fab1c44b94886f8819eded7ed7f67dc5",
+      "completedBy": "openwiki/0.7.2",
+      "completedRunId": "59ece498-7bc6-4547-a84c-779f849e0a09",
+      "gitHead": "123547a07c824203ca81ca966801230041ed1859",
+      "sourceFingerprint": "sha256:d3542a770cee146cc45087dde6261bc6de1d54b49beda3b3729ed8581f632c10"
+    },
+    "/openwiki/operations/high-risk-sql-approval.md": {
+      "pageVersion": "sha256:b84c4e302793e4114cbd4e679daca1087841791e865f01fc6a0e99c8e417cc91",
+      "completedBy": "openwiki/0.7.2",
+      "completedRunId": "59ece498-7bc6-4547-a84c-779f849e0a09",
+      "gitHead": "123547a07c824203ca81ca966801230041ed1859",
+      "sourceFingerprint": "sha256:d3542a770cee146cc45087dde6261bc6de1d54b49beda3b3729ed8581f632c10"
+    },
+    "/openwiki/operations/release-rollback-sop.md": {
+      "pageVersion": "sha256:157c1a1eab19e9ef170c5b8b3e2890a6c26962f3872e8166117f1a663365cad8",
+      "completedBy": "openwiki/0.7.2",
+      "completedRunId": "59ece498-7bc6-4547-a84c-779f849e0a09",
+      "gitHead": "123547a07c824203ca81ca966801230041ed1859",
+      "sourceFingerprint": "sha256:d3542a770cee146cc45087dde6261bc6de1d54b49beda3b3729ed8581f632c10"
+    },
+    "/openwiki/quickstart.md": {
+      "pageVersion": "sha256:0dad9b6bd47baa6319dcf96438ffeaded2892bf1c9a2db370975efbc00391276",
+      "completedBy": "openwiki/0.7.2",
+      "completedRunId": "59ece498-7bc6-4547-a84c-779f849e0a09",
+      "gitHead": "123547a07c824203ca81ca966801230041ed1859",
+      "sourceFingerprint": "sha256:d3542a770cee146cc45087dde6261bc6de1d54b49beda3b3729ed8581f632c10"
+    }
+  }
 }

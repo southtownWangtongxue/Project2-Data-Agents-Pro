@@ -1,0 +1,258 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:e6fd44273268c7ceba759e8c09cb2095438ccbbda5c0039f4878698098109982",
+  "claims": [
+    {
+      "id": "claim_e6316ca320d24decac5f57e0ab85c613",
+      "statement": "知识库端到端链路声明为：知识源 → OpenWiki（CI, Node 22）产出 openwiki/*.md 与 .claims/ → 发布 API（X-Publish-Token）→ Python Wiki Ingest → Milvus kb_chunks → KnowledgePrincipal 与 ACL 过滤后引用回答。",
+      "evidence": [
+        {
+          "resource": "repo://architecture.md#L3-L19",
+          "version": "repo-lines-v1:sha256:d27c56fc44dbbda063f641d31b15d014be31a9600829185752a517b4b08722ae:eyJzZWxlY3RlZExpbmVDb3VudCI6MTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZhNDIyMDRjZGIzZTQ4ZjAxZjI0ZTFkZDY2ZGI3Zjc0MDE4YjRhYTAzNjBmNDcwOWJhN2E0YWMzMjQ5ZGZiZTEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ3YzA2YzU2MWQ1YzMyNzM0MzY4NTI2OGE0NmIzMzkxZjM5OThlZWU4OTBkMmJlNTFmMGQyMWNjNGE1M2FlNmQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjoyLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjBiMWQ3NTg3MjZlNjk2MjFiODUxYjMwMjA5OWNjN2FiMmZmYjdhNTNkY2ZhNWZmZDI1NDg5YWUwZGQyYWVmMDciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjczNWViNjQ1NTM2MDEzNDI1MDAwODA0ZmM4NTNjNTg2MWFkNWU5ZDE2ZWU3NjBkNmNiZjk2OWZmNTA0ZTkzMjQifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_eba8f3b0916d4729892cc1c83737d991",
+      "statement": "仓库中不存在任何后端、发布 API、Ingest 或检索服务源码（无 .py 文件，除一个工作流外无其他流水线配置），因此发布与入库两段只能作为文档声明的设计，无法在当前检出中验证。",
+      "evidence": [
+        {
+          "resource": "repo://.github/workflows/openwiki-update.yml#L1-L15",
+          "version": "repo-lines-v1:sha256:1eb137ceaf99258446e05dfc0f2ffe702bb4688f297bfc4aaef6398bf60ff55a:eyJzZWxlY3RlZExpbmVDb3VudCI6MTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjA2MDI3ODdhZjZkY2MwODM0ZGUxMjFjYmIxY2I5NWY5NDU5YjcyMWVhYjAzNDlmMTA1MDFiOTk2YzFjNzdmZmYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM4OTk5MTEwM2Y2YmE4ODhlM2RlNzY1MWM1YTMwNWM3N2U1NTQ3Njc3M2FiYTgzOTU5MWVjYzViZDBmMmFiMWUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImNiZTQ3ZmVmMmJkOGY5OTE5MWRlMzQzN2UyNWNiMTM2OGVlNzg1MWZkYzk4ZGMyN2UxZWJkMGQzOGZkZDdhMDcifQ"
+        },
+        {
+          "resource": "repo://architecture.md#L1-L19",
+          "version": "repo-lines-v1:sha256:d4aa85890c88719f8fc92b55d9aa4a849221c79894193e91aa477312b0d42378:eyJzZWxlY3RlZExpbmVDb3VudCI6MTksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJiOWYyZWIwMWExNjAyM2VjNzVjNjU1YmIxNjhlNWRhZjU1NjRhZmM5NjQ1NzMwMzg1Yjk2Zjc5NmVlYzY3YTIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ3YzA2YzU2MWQ1YzMyNzM0MzY4NTI2OGE0NmIzMzkxZjM5OThlZWU4OTBkMmJlNTFmMGQyMWNjNGE1M2FlNmQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjczNWViNjQ1NTM2MDEzNDI1MDAwODA0ZmM4NTNjNTg2MWFkNWU5ZDE2ZWU3NjBkNmNiZjk2OWZmNTA0ZTkzMjQifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_579a15a8f4ca4090b2d8eeca97620ce3",
+      "statement": "文档中作为知识源根路径的 knowledge/data-platform/source/ 在当前检出中不存在，实际承载知识源的是 data-dictionary.md、metrics.md、sop.md 三个根目录文件。",
+      "evidence": [
+        {
+          "resource": "repo://data-dictionary.md#L1-L3",
+          "version": "repo-lines-v1:sha256:72b42d2dc9672482064e7d7b318672c039d26fb2d6442902de9f85a1a280fec2:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNDk5MDliZDkzNGIxMDRjMGQ3YzUzZmNiZDhhODkzNzRlYzdlMWMxY2ViOTMxMmM4YmU1YmNhYWY5OWNlYTk5NiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOWQ3OGQ0Mzc2ZjRhNGY3NGRkZGM2ZmE5ZjYzZjc4ODRiMDQ0ZmQ4MDE2MjU5N2I3ZjkzNjZiNmYyZGJlZmI1MyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjAsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYzkwN2JmYjg3NjZkOGUyZmVmMjQ4YTI0MTkwNTFmN2I5ZmMzMjVhYjBjMmJjNTI3MzAyYTQ1MGM3NDQ1Yzk5NyJ9"
+        },
+        {
+          "resource": "repo://metrics.md#L1-L3",
+          "version": "repo-lines-v1:sha256:dd84024f857b1a61241041afd2d2a4cb24f8c9fbbb0e3339724fefce8ac0db9e:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYmU3Yjg2NjQzOTYwZjQyZDdiNTA0NjBhNTQ4MDE0MjllNTdmZTA1MDA4OGZmNzA3NDM4MTUxYWJlNGMxOWZlYiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMGViMjhjYjZkNDUzOWU3YTAzNThmODEwYjU0NzNlYmZmYjUxZDlkMWU3Y2I5NDQ0YmQ4NGExN2VmNDI0NzczYyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjAsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMjllNmE4MTFmYjAyYmRkMDE0YTg2YjJmN2U5NjUxZWUyNTcxMTAzYmVjNzlmZmFhZTExOTJjOTcwODM2YjIzOCJ9"
+        },
+        {
+          "resource": "repo://sop.md#L18-L19",
+          "version": "repo-lines-v1:sha256:bdf24b6fef1e0ae908281e2c671af0e449d7e564e3095e03ad3a3fdbe58360e5:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNDRkOTU3ZTYxMmI1OWY2YjY0MzIxZTBlYTYwMDdhYTg5MjVjYjgxOGQ1ODIzM2M1MWU4YmNmZjEzY2M5NjlkYSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMjlkMmMyNTgyOGQwMGZlNzRmZjIxOTI0NTYwZjRjZmE5OGQ5YmVlZGM0YzM3MjY0MzI4ODZmZDI0YjczNzkxNiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZGZjM2IwYzM5N2UyZGQ3OGY2OWU2YjhkMGFmNDBhOGU4YWI1MjRhYzJkZmZmYmU5MWQzNmY5NzNlMWE5OGZlYSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNjQzOTBlNjc5MDA3MWNmOTUxN2NkYTQzN2NlNmFjNjY4MTBjMWRiNTMxNThkM2E0YmMxMDU2ZTg5M2U5M2MzMiJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_581dc71e57164595895751a0b0d2d645",
+      "statement": "OpenWiki Update 工作流只支持 workflow_dispatch 与每日 08:00 UTC 的 schedule 触发，不存在 push 触发，因此知识源改动不会实时触发 wiki 生成；产物通过 peter-evans/create-pull-request 以 openwiki/update 分支的 PR 提交。",
+      "evidence": [
+        {
+          "resource": "repo://.github/workflows/openwiki-update.yml#L3-L6",
+          "version": "repo-lines-v1:sha256:ae3cfd11fbd2aec9ba8022f9055a23900230776141f0fd80f6908edd097fed23:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZTk2ZGM0ODE0OWY1YTgzZDFlZDZkYmIzOWJiYzdlMmI5MDJhYTNkMzRkNmJkNWFlNGIyOTFiNjhkZjBjYTc5YSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZTNhZWQ1MDJhNWFkZWU3YmIwY2FkZDQ2Y2Q3NDYzYjUzMjBjNmNjZWU0NDgwZDY2ODU0ODg0MzEwNjM3NjExOCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjIsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYzViMWYyNGU2MTgwNWVlMWE5YmM3ODA0N2UxZTRiM2Q4NjE1N2Q2ZTM3ZDhhYzBiY2JlYmQ1ZTY1ZTVlZjFhYSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMzk0NjJkNWYyYzIwN2U2YjRmODI4NDNkOTE1NGZmMGJiYWQwMzQzOTI0YjJjM2M0YmFiZDk5Yjg3Y2NkNGI4MiJ9"
+        },
+        {
+          "resource": "repo://.github/workflows/openwiki-update.yml#L65-L82",
+          "version": "repo-lines-v1:sha256:56227a7346a0b3044464fbbad5faa05d8275cebcac558447dd5e3919d3b331f2:eyJzZWxlY3RlZExpbmVDb3VudCI6MTgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxY2ZmNGFkMzNiYTkxYjE0OGUxYjFiODI5MGI4ZmZmMjdiMjAzZmFiZmVlNTg3MDI4MmRlMzY3MzgzYjFiZTIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjBiZTFhZGFkYTE3YWUyZjRmM2Q4ZDQ3OTdkYjM2ZDUyNjc1OGJmNDlhOGM0YTc0OTg5ODY0YTQzY2NiMThlMTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImJkMjNlMjAxZTk5YzUwNDI3ZmJiMjMxMjExMjVlZjYyY2NhYTE4NzBmMzlkZWRlYjIxOGY0NWQ0NThkNmU3N2MifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_ce7ef81c78e1410bb7b5616ffcf94849",
+      "statement": "OpenWiki 运行步骤使用 continue-on-error: true，后续步骤以 !cancelled() 为条件，因此 OpenWiki 失败时仍会创建并保留失败前已完成页面的部分产物 PR，而最后一步在 steps.openwiki.outcome 为 failure 时 exit 1 把失败传播给工作流状态。",
+      "evidence": [
+        {
+          "resource": "repo://.github/workflows/openwiki-update.yml#L33-L49",
+          "version": "repo-lines-v1:sha256:bae2fecfb7897b9ea34f48dabb48ee410866a344d945052f99d73e3dcbd14d5f:eyJzZWxlY3RlZExpbmVDb3VudCI6MTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjcwZThmOWZhNDBlN2JkMDQ5OWQxYzBkODNmZDc1OGFhODViMzA4NDJkYmQ2MWYwZWE2YjdhZTEwZWZlYzc2ZDAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImI4ZjhiODAyNzQxYWZjN2ZiMzg0MGZlY2RjNDNkN2Y4ZTQwMjNiYmZjYjViN2VjNjVlZTA4ODc5OGQ4NTE3MTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjhiNDRjZTgyMmYzMDY4MTljZmQ4Y2FmMjRmNWI5MDViZGFlNDU0YmFlYWRlMTFkZTM3ZDY3NGMzN2M3YzE5Y2YiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjU0ZTc5NGRkZjMyYTNlMmRhYWFkODgyNjMxM2MyNGY0ZTRjZGE2ZjYxYWJmNDE3ZTQ4OWJlMzlkNWI5OGE1NTkifQ"
+        },
+        {
+          "resource": "repo://.github/workflows/openwiki-update.yml#L65-L88",
+          "version": "repo-lines-v1:sha256:ade8585919e104d00c0ef2c4859986ba57383f2c6ea4507535a67742d51268c2:eyJzZWxlY3RlZExpbmVDb3VudCI6MjQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxY2ZmNGFkMzNiYTkxYjE0OGUxYjFiODI5MGI4ZmZmMjdiMjAzZmFiZmVlNTg3MDI4MmRlMzY3MzgzYjFiZTIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU3MmQwMTE2OGE0NzZmN2EwZjk5YmJjNGUyZDA1YzYxMjkzMGEwZGRkY2NkMzRhNjc4ZDk2Y2NhYWQ0ZGE2NDQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjBiZTFhZGFkYTE3YWUyZjRmM2Q4ZDQ3OTdkYjM2ZDUyNjc1OGJmNDlhOGM0YTc0OTg5ODY0YTQzY2NiMThlMTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjoxLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjM2NzE4ZjA2N2I1ZTVjMWYwOTkxYTZlNzQ3MjZmZTJhMjNkMjY0MzQ1ZTA4ZTRlYWQwNGZhZjczYzI3ZWQ0NDMifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_90283508ec634fcca217999dc64bc286",
+      "statement": "提交前会删除临时运行态 openwiki/.run.json 使其不进入提交；提交路径固定为 openwiki、AGENTS.md 与工作流文件，CLAUDE.md 仅在存在时加入以避免 git add 因缺失路径失败。",
+      "evidence": [
+        {
+          "resource": "repo://.github/workflows/openwiki-update.yml#L51-L70",
+          "version": "repo-lines-v1:sha256:b07dc646ddd2423eac579eb94eb88c488b8d31a1534e9b655b5d67e975b4ef5f:eyJzZWxlY3RlZExpbmVDb3VudCI6MjAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM3OWM4ODBmNjJkNDIyNTM4YmNhODRjYjU1ZWNlOGZlMTBlOTY1OGIwNjExMTVjM2ZhYmNkYzdiM2JlY2Y0NDUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjBhMzM5NzZlYWNmZDMxOWZjOWE0ZThlZTY2NzNmZDE5YzI2YjM1NDBlNDUwN2NhMzZiYmI4N2UzMDc0NGZlOWMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQxOTEzNzMyNTgyYzNlNjAzNTkwNzg2Yzg2ODM2OTUxZmYzNWU5YjJkMGY4ZDMxMDY3ZDRmNGM4NzQzZGIyYWIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjhkNTlmZWJlZDUzYjg4ZWQxZmQ3MTIzN2VlMWQ5MjY1ZjBkYjg2YmM1OGMwMjUyYzExNTJlMjFmNzdhNTU3OGIifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_64710368affa4f7db228a1a852552622",
+      "statement": "每次 GitOps 发布只生成一个 kb_wiki_version 行（携带 version 与 commit SHA），发布成功才更新 kb_space.active_version，失败则保留旧版本继续提供服务。",
+      "evidence": [
+        {
+          "resource": "repo://architecture.md#L38-L44",
+          "version": "repo-lines-v1:sha256:d0eeb34ded4c35715b30269576a965862e0be5eaa1376e768b435d012ccbd104:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYTk5YzYxZWFiMTAyZWZjYmU4ZTAxOWFjYzJjYjIwODNkYTk3NzU1YThkMjA1Njc2MjU1Yjk1ZTU2MGU4NWNkOCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMmI5NjE5OTY0MGE4YjU2ODk5ZDQyNDJkNjcyNmE3YjU2OGM5MGMxMDRiNjEzYTMzYzE4ZWE0ODhhMGQ2MWIwMSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNTkwOGNhZDllNzQxNmM2MTM2ZDdiZjJmOTViZDJkMGM1YmY4M2M4Njk5M2Q3OWVjZWRiYzBhNWUwZWM3NDQ1ZCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNzNiZDI3YWRmMDY0NTA3OWE2ZWFmOGUyMWFjMWVlODBkYTY0YmFiZWIwMjFmMWZkMjU4MDJhN2MzNDQ1Y2RiOSJ9"
+        },
+        {
+          "resource": "repo://data-dictionary.md#L116-L129",
+          "version": "repo-lines-v1:sha256:8018d194c24814e62bfab449a8a6f0afa8ed2a42d9e26177ce02743dc653404d:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjYzZjQ0YTU3MTU2OWRhMzBkNTJjMDg0MGEyNDdhY2NiN2QzOGE5YWU2NDNhMzcyOTk2NTQ0M2ZiYTEyNzhmOTkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc0NDk2NWMyMWQyZTVkYjQzZTY0YjU1ODYzMjJhMmEwNDQwMjIwMzNlMTkxMzFmYmI5NzkyMTEzZTk4NmJhMmMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQ3ZmRjMzlmOTE3Y2MyODFhNWNhMDg3NjU2ZTdiZmU2YjNiNmJhZTUyZDA5YzdiYmEwYzYxMGMxOWNmYzBiNDQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjQzOTg1YTViYmZjNDBiMzNlNDg2Y2YzNWU3N2M0M2NmNzVjMmM5MTAzN2UzNWViYmZkMGUwNGU5NzQ0MGVkNzIifQ"
+        },
+        {
+          "resource": "repo://sop.md#L24-L27",
+          "version": "repo-lines-v1:sha256:0b6405604985a0b5bf6d812ee26cf1675d3c4e950e61045a95cc54693721d1b4:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMTY5OTdjZDhiOWE1YWRhN2E1MzgzMmNkOTQ1NDE1YTRiZTU4NjE5YTI4YjA3OTZmMTdiM2FhYWFiNGM4NWZiNSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYTJmNzFmZjU0NWUwNzQ3ZTk1ZWVlMDZiM2ZjNjJmZWEzYjNkYWYwZmFiMTNlMTg3ZTk0OGY2YjUxZjFjZmQwZCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMzg0YjAxNzU4ZjRiYmM3YmE1ZGE1NmM1NzA1MjQyM2IzZDU2N2I5YzkyMmYxODQzOTg3Y2NjODU4YTZlNjdiNiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNDQ0YWE5ODIzNTEyYTIwMDk0ZDYyNjViY2RmOGQzMmJlMDY3YzczYmE5YTQzMGMzODU1NTYxODQyNWQyYzBjOCJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_b050106617cd4b9687e3b3619c8918d4",
+      "statement": "kb_wiki_version.status 的取值集合为 building/published/failed/superseded，构成版本生命周期；回到线上需通过回滚把 active_version 重新指向某个 published 版本。",
+      "evidence": [
+        {
+          "resource": "repo://data-dictionary.md#L127-L127",
+          "version": "repo-lines-v1:sha256:4f4d630ae8e4ae8a690d4bdd397d666ff30d73d3995016fc777fe5977e7f87ef:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNGY0ZDYzMGFlOGU0YWU4YTY5MGQ0YmRkMzk3ZDY2NmZmMzBkNzNkMzk5NTAxNmZjNzc3ZmU1OTc3ZTdmODdlZiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNGY0ZDYzMGFlOGU0YWU4YTY5MGQ0YmRkMzk3ZDY2NmZmMzBkNzNkMzk5NTAxNmZjNzc3ZmU1OTc3ZTdmODdlZiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYzIzNWRlZDYxZmIyOTM0ZTc4MmZhMjE4NDhlZDA2MTNhYjlmMTlkMTZlZmM5ODM3ZTJmNzZlNjU3MzRkODZhZSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYzkwMzcwOGE0MWZjYzQ1MjdiNjU5MjdjYTg5NGYzNWQ2MmQ4MmY2NTBiZjcxM2ExYjZiYzAxMGMwMzBjMmE0MiJ9"
+        },
+        {
+          "resource": "repo://sop.md#L29-L39",
+          "version": "repo-lines-v1:sha256:2251b678f89a8c6e8392d84abf42b80703b6dd6283b37290b2b308cada76cc8c:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY3YTdiZDVmNzAyZjU2ZjlmY2M1MTVmY2IyYWU2YmNkMjNmZDM1YzM1NDdiODQ2ZjU2MTU2ODQxOGVkYWY1NGQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjNlNWU1OTIyOTI5MWNlNjM5Y2ZjYTU2N2MzZWZlNWViODZhMmIyN2Q2YzdmZjhlNmEwODAxY2MwZjAzYTFjZDkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjI2MjJiZDZkNjI3ODdkNmM3OGQxNmYxMmY2ZjIxNzE4OTUyNWUyOWU1Y2EzOTMwNTg3ZjFhMzk0ZjQxMDk1NWQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImM5ZTU1NjYwZjUzM2JkNGNmYmVjZDJhMmIzMTk1NWUwYmIxZGNjNjNiMzdkNDJlMDRiZDJhZTg2MGRjZTk5OTMifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_9b679dc7770f45a78bee07691faa85b7",
+      "statement": "回滚只切换 kb_space.active_version，不重新 embedding；据此把 active_version 指向的回滚版本时可依赖已存在的 kb_chunks。",
+      "evidence": [
+        {
+          "resource": "repo://architecture.md#L43-L43",
+          "version": "repo-lines-v1:sha256:ab2e09dc37fd0050d160baed45e7e4601fa597f4a2bac55a87791a313c7091fb:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYWIyZTA5ZGMzN2ZkMDA1MGQxNjBiYWVkNDVlN2U0NjAxZmE1OTdmNGEyYmFjNTVhODc3OTFhMzEzYzcwOTFmYiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYWIyZTA5ZGMzN2ZkMDA1MGQxNjBiYWVkNDVlN2U0NjAxZmE1OTdmNGEyYmFjNTVhODc3OTFhMzEzYzcwOTFmYiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOWIxMWExNDFiNDAyOTg2ZTNiZTQ3N2Y4YmRiOGEzYjI3MjYyMDExMTk4OGQ4MzkzMTU5YzdiZTA3OGI2NzVjYyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYjk5OTA2ZTE5YjA5Y2UwZmY0ZTQzNDczYTlmMThjOWEwNzBhMTRkNmJlOTcwOWU2ZjZjZTQyYmU1NzgxOWI5NSJ9"
+        },
+        {
+          "resource": "repo://sop.md#L39-L39",
+          "version": "repo-lines-v1:sha256:3e5e59229291ce639cfca567c3efe5eb86a2b27d6c7ff8e6a0801cc0f03a1cd9:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiM2U1ZTU5MjI5MjkxY2U2MzljZmNhNTY3YzNlZmU1ZWI4NmEyYjI3ZDZjN2ZmOGU2YTA4MDFjYzBmMDNhMWNkOSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiM2U1ZTU5MjI5MjkxY2U2MzljZmNhNTY3YzNlZmU1ZWI4NmEyYjI3ZDZjN2ZmOGU2YTA4MDFjYzBmMDNhMWNkOSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNzZhNGIxNWE5ZWEwYzRhZDQ0NDkyYzY2NjllOWJmN2Y3NjY2MmEyNjI3YzhlMzUxNWRhOWJjNDE4NDg1ZDIyOSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYzllNTU2NjBmNTMzYmQ0Y2ZiZWNkMmEyYjMxOTU1ZTBiYjFkY2M2M2IzN2Q0MmUwNGJkMmFlODYwZGNlOTk5MyJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_16e188b2c6b0481cacaf51c300fcc8c7",
+      "statement": "embedding 模型或维度变化必须重建 kb_chunks，因为回滚并不重建片段。",
+      "evidence": [
+        {
+          "resource": "repo://architecture.md#L44-L44",
+          "version": "repo-lines-v1:sha256:2b96199640a8b56899d4242d6726a7b568c90c104b613a33c18ea488a0d61b01:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMmI5NjE5OTY0MGE4YjU2ODk5ZDQyNDJkNjcyNmE3YjU2OGM5MGMxMDRiNjEzYTMzYzE4ZWE0ODhhMGQ2MWIwMSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMmI5NjE5OTY0MGE4YjU2ODk5ZDQyNDJkNjcyNmE3YjU2OGM5MGMxMDRiNjEzYTMzYzE4ZWE0ODhhMGQ2MWIwMSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMDQwZWU4MzE3NGNiMjlmMjZlZjliMTQ4ZjVjNTBkMGU5YzA1OTBlMzIyMzYxMDhmYzczNjdiMjRlNzQyZGE1MiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNzNiZDI3YWRmMDY0NTA3OWE2ZWFmOGUyMWFjMWVlODBkYTY0YmFiZWIwMjFmMWZkMjU4MDJhN2MzNDQ1Y2RiOSJ9"
+        },
+        {
+          "resource": "repo://sop.md#L39-L39",
+          "version": "repo-lines-v1:sha256:3e5e59229291ce639cfca567c3efe5eb86a2b27d6c7ff8e6a0801cc0f03a1cd9:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiM2U1ZTU5MjI5MjkxY2U2MzljZmNhNTY3YzNlZmU1ZWI4NmEyYjI3ZDZjN2ZmOGU2YTA4MDFjYzBmMDNhMWNkOSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiM2U1ZTU5MjI5MjkxY2U2MzljZmNhNTY3YzNlZmU1ZWI4NmEyYjI3ZDZjN2ZmOGU2YTA4MDFjYzBmMDNhMWNkOSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNzZhNGIxNWE5ZWEwYzRhZDQ0NDkyYzY2NjllOWJmN2Y3NjY2MmEyNjI3YzhlMzUxNWRhOWJjNDE4NDg1ZDIyOSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYzllNTU2NjBmNTMzYmQ0Y2ZiZWNkMmEyYjMxOTU1ZTBiYjFkY2M2M2IzN2Q0MmUwNGJkMmFlODYwZGNlOTk5MyJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_1a14da41dc7e496a9748ee72b22639d0",
+      "statement": "发布事故处置规定：failed 版本查后端日志与 embedding 返回后以同版本重试；published 但内容错误立即回滚到上一版本；active_version 指向不存在版本时手工切回最近一个 published；所有操作写 kb_audit。",
+      "evidence": [
+        {
+          "resource": "repo://architecture.md#L46-L51",
+          "version": "repo-lines-v1:sha256:47aca765323b3370f863c40c3c4c40bda06469ef551f66ffbae7943b5216299c:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYjJmZDcxYzIxNWExZmNkYzY0MThhYjNlYjUyMDJjMjMxYmNiMDE1NmUwYWY0YTY0YjhlZThiMjNjMzhhZDMwNCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOTliMDAxMzBjNjUyZGMwMTE5N2JkOWM2NjAzOWE4OWFjMDRkNzcxNmVjY2Y2OWVjMmQwNWVkMjQ4ZWRiMmZiYSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiODI1N2Y4YTBmYjlhOGNhNGI1ZWQxZWM4YTEwMzg2YmU1NjFiNGFjZDhiMjA4MWViNzk1MTRiYzFmN2UyNmI1ZSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjAsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSJ9"
+        },
+        {
+          "resource": "repo://sop.md#L67-L73",
+          "version": "repo-lines-v1:sha256:21047f5a76e523320463ee78ab7faeef578d51920d3f249e7e3975ae23a8f3c8:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMGI0N2U1MzAxZTk4N2IxZGRiMmI0MmE2YjdjY2YxMTY1Y2M1YzkwYTlkMDhkM2VhNzBkNDhhZGI4MWY4ZDAyZSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMjJjNTcwYWUwZDBkYWQ2MzgxMDRlNzg0YTAwMWE0YzU3OTI2NTExNzVmZWFkNmQ5YzM2M2VjM2RjZTkxYjIyMiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYWQzYWNkYTY1MGRkNjZhMGZiZWVjNTZjYTEyY2Q2NWY4NjA1N2Q4YjU5YjBmNDIxNjdlZDczZTE4OGI5NTI2YyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjAsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_e3edb700f2bb4200b614b13e8311d1b9",
+      "statement": "检索链路先读取 KnowledgePrincipal 并由 accessible_space_ids() 解析可访问的 space_id 集合再召回，不先召回后过滤；这是防止跨空间数据泄漏的关键不变量。",
+      "evidence": [
+        {
+          "resource": "repo://architecture.md#L27-L27",
+          "version": "repo-lines-v1:sha256:c337f349155937ef1264fadea81599f12191b74cf72b5f4b18d6fb3941a941b6:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYzMzN2YzNDkxNTU5MzdlZjEyNjRmYWRlYTgxNTk5ZjEyMTkxYjc0Y2Y3MmI1ZjRiMThkNmZiMzk0MWE5NDFiNiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYzMzN2YzNDkxNTU5MzdlZjEyNjRmYWRlYTgxNTk5ZjEyMTkxYjc0Y2Y3MmI1ZjRiMThkNmZiMzk0MWE5NDFiNiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNjMyNGNiZTk3ZTJiNGJmZDM3ZjE0M2Y2ZGEwOTllNWY3ZGRiMDExNDRmYjBjOTBlMzAwNDcwN2YxMjU4YzQ1MyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOWMwY2FjMDExNjE2Mzc3MDM5ZTMwNzExOWM1ZDM2NTI5YmQwMzM3ZWU4Mzc2NmI3NzhjNDUwNzFjNGFmNDJiZCJ9"
+        },
+        {
+          "resource": "repo://architecture.md#L29-L35",
+          "version": "repo-lines-v1:sha256:2f69c2cf16958f15e8e2f89240bf41207b3cddd8e9fe18fff0c9633842e8ab30:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNDM0N2M2YzBhNTgzODAxZjlkYTBkYWQ3ZjRmNmQ1M2Y4ODM3ZDUyNTdmMmM0N2VhNTA0ZmU3YzI0MjdjZWMyNCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNzkwOTUyNWFkN2U3ZDFhZTRiMWQ3NWY3M2Y1ZDgwNGVjYjJhMTExMDIyOWM4MjAxMzYwNTQ2Njg4NTZmZDhhZCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMzE4MjI2MjAxNjNhYzcwNWNkMjU0Zjk4ZjRjNTBhOTA1ZTJkZGI4YzQzMzk2NTE3ZGE3OGI3MGVmNDBjMTQ3NCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMTY3YWI3YmRiYTAyMDcyNjg1NGRlY2M0MTU3YTk4OTQ0NzE5NTc4NTM4MDYxY2IyMTY1MDdiOGZiY2VmMTkwYSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_8f71095af5564fa98b2b1c2603d4bae2",
+      "statement": "检索对每个可访问空间按 active_version 与 uploads 查询 Milvus，因此历史 superseded 版本的片段不会被召回；这与 kb_document 按版本保留、source_type 区分 wiki 与 upload 的模型一致。",
+      "evidence": [
+        {
+          "resource": "repo://architecture.md#L33-L33",
+          "version": "repo-lines-v1:sha256:b880c3e8b05be8a28ba4c4b55a7191319a8d8887502a12f1f53cddf7b5d214c2:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYjg4MGMzZThiMDViZThhMjhiYTRjNGI1NWE3MTkxMzE5YThkODg4NzUwMmExMmYxZjUzY2RkZjdiNWQyMTRjMiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYjg4MGMzZThiMDViZThhMjhiYTRjNGI1NWE3MTkxMzE5YThkODg4NzUwMmExMmYxZjUzY2RkZjdiNWQyMTRjMiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZmI5NDMxNmE1ZGQ5ZjY5MzRjMzk2MmJkNzdlMWY1NTRiOTRhNGE1ODNkN2Q3Zjg1NjFkYjUzODYyY2EzYTRmMCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNjVhMzUyZjNlZTNjOTY5OThlNTJlYWMyYWRlYWY4MjZkMDA3ZmRjNTAyZDllYzJiZTg3Y2U4N2FhMWE4M2M3ZSJ9"
+        },
+        {
+          "resource": "repo://data-dictionary.md#L97-L114",
+          "version": "repo-lines-v1:sha256:3e6de369311f5276284c36d18229fb7d7c95b85578103336b33c7cd815ba7c11:eyJzZWxlY3RlZExpbmVDb3VudCI6MTgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU5MjEyNDMxNDE0OTZmYzQxMDEwN2Q0YWNkZjI3NWRhMDZlYzQzOGUzYTA5Njk2OWQxMTBiOWYyNzVhZDY2YmYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU4OTljMWYwNzU2YjhhMjFiNzRiYjExMTczYjhmOTVkMTJhMDg2OTRjZDU2ZTNhOTJjN2U5ZjAxZjI5NjNjZDciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjA3MWE4YjMwNGJmMTg4ZDZkZmE5NGIwMTRhMDc3Y2Q3YTU4MjE1M2Y5ODYwODUzZTJmZjg2YTJhYzNkNGIzYzEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjRkMWZkZTA5YWI2MzgxMDk3ODYwZjEzMGFlZjA3MDQ1NWY1OTViYTQxMzlkNGMzN2ZiZTNhMTAxYjg3YWVhMWEifQ"
+        },
+        {
+          "resource": "repo://metrics.md#L127-L144",
+          "version": "repo-lines-v1:sha256:fd8c81292d5d565f0d8010e6f507dbb3c4f09d5a0a84ea5b568e3ba50e4adc40:eyJzZWxlY3RlZExpbmVDb3VudCI6MTgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxODI0MjI5NDczNzU1MjFmZmEwZTcyMzFiNzVhYWI3YjRlZTkyODEwNjRkNjFjMGRjNDYwYTI0ODczMzNiNjQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjhjNjdmZTkzMDY4ZjEwNGFkMzI4NzZlZTM2ZjEzNzg4Mjc0ODg2NGRkODM1OTFjNGJkMjU5ZjUwZTAzN2RjZmUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImM5NzVjYjczZDlmYWY3YTMwNGZiZjIyMmQyMDgwYWFmYjg0YTJkMWZhYjdhNTEzZDc3MGJjMzI2MWMxN2U0ZWEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjoxLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjdmYTlhN2UyZDAxMjZmYjI2OTY3ZDM3OGY2NTMwOWVlYTRkZTMxMDBiYThkN2RjMTM5ODNiOGJmMWVkNzczOTMifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_3ddedd03823c43a5a25ef1ede99427be",
+      "statement": "指标口径把 Wiki 发布版本数限定为 status = 'published' 且按 published_at 落在周期内的行，明确排除 superseded 与 failed，避免历史版本重复计数。",
+      "evidence": [
+        {
+          "resource": "repo://metrics.md#L111-L125",
+          "version": "repo-lines-v1:sha256:70e6938667c0fa69e10011053d54afee49118568be74ab18dd2c1ceebe0dd688:eyJzZWxlY3RlZExpbmVDb3VudCI6MTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ0NzVmNTE3NWJkZDg3YzEwZjllYjBmNjI2NGZmYWNmZjk2YjAxYzNkN2FmNjcxNTkwOWQyN2NiZTQyOTQ2MjIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ3NmFkMjQ5ODM2YTUxNWZjZDNlNmI1OWE4OGFhZDVkOThiMzE3NTg4MDFiM2JkZGZjNzA3MWQ3ZDgzZTQyNDAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjZjMzRhODA3MDE1ZWUzOTY1Yzc2YWUyMDU3OTE0M2E5YjI1M2Y3ZDFhZGM5MTY0MzljOTk3OTYyMjhkNzYzZmQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImU0ZjBkYWY1YjhiMmRmNDVhMzYyMzA3ODllNGYzOTRmZGNiYzAyNmRlYjJiNzg3ZDRiZWE4OTRiYjNkNDI0ZTMifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_048ccabbc5de4fc9abbdf15a369b5102",
+      "statement": "安全边界声明 CI 只持有 KNOWLEDGE_PUBLISH_TOKEN（X-Publish-Token）而不持有管理员 JWT，且禁止 CI 使用管理员账号密码或管理员 JWT。",
+      "evidence": [
+        {
+          "resource": "repo://architecture.md#L46-L48",
+          "version": "repo-lines-v1:sha256:c1bf6e6014817f7c0080c2595f3bfee253b6006f19aa4ed6a72d63f0eb48e6b9:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYjJmZDcxYzIxNWExZmNkYzY0MThhYjNlYjUyMDJjMjMxYmNiMDE1NmUwYWY0YTY0YjhlZThiMjNjMzhhZDMwNCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMTZlZjE5NjUxMzE2OTJiYmNmMTU0NThiY2RlMjA0Y2FiMzUyMGNiOTUzNDk5MGRlYjlkNTUwYTNiZTQ3ZTRjNCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiODI1N2Y4YTBmYjlhOGNhNGI1ZWQxZWM4YTEwMzg2YmU1NjFiNGFjZDhiMjA4MWViNzk1MTRiYzFmN2UyNmI1ZSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiODMzZjM5MjZhYjM1OGE2MjczNjljY2ZlZWM2MDIwZDI0YTYxNWY2OTgyNGZjYzAxYjdiODVjODYxNjM0Njc5YiJ9"
+        },
+        {
+          "resource": "repo://sop.md#L43-L44",
+          "version": "repo-lines-v1:sha256:268da8762aca9e24992d2114578cf86bd7de80c0ba80f6c58c11fbeafade27d5:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMWNmZWIxZjRhMDRlNjljNDI3YWIyNWU0YTBkMzY3NmRlOTIyMTkxZTI4YWQ5MDRlMzQ1NDE3ZWI3MjE2N2NkYiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYmUxOTI3NjkzM2RhZDY5YWExYmU4ZjE2NjdiZGY0MjQ3ZTAyMGRhNDZjYmYyNDVjYjA5N2Q2ZDg4NjA0ZDZmZiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYzllNTU2NjBmNTMzYmQ0Y2ZiZWNkMmEyYjMxOTU1ZTBiYjFkY2M2M2IzN2Q0MmUwNGJkMmFlODYwZGNlOTk5MyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNDEyZDQ4NzRjNzg2OTMzNzc2NjZiNGE2ZDg4N2Y3Y2JmYjkyOTM3YjU0M2I0M2FkMjlmNjdmMzZhODJhYWZhNiJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_63d393ea8f1f4db78d468dc2c8a5091f",
+      "statement": "安全边界声明 KNOWLEDGE_WIKI_ROOT 之外的路径一律拒绝，Wiki 目录对后端只读，且发布、回滚、成员与文档变更全部写入 kb_audit。",
+      "evidence": [
+        {
+          "resource": "repo://architecture.md#L49-L51",
+          "version": "repo-lines-v1:sha256:833f3926ab358a627369ccfeec6020d24a615f69824fcc01b7b85c861634679b:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNzViZmRkNTI4MWQyNzU1MTQ2ZDJlYzYzM2IxNzcyMmZlMGYxZDFkN2U3OWZjYjQ1YWNmYmMzNjc0MDdkNmEyNSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOTliMDAxMzBjNjUyZGMwMTE5N2JkOWM2NjAzOWE4OWFjMDRkNzcxNmVjY2Y2OWVjMmQwNWVkMjQ4ZWRiMmZiYSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYzFiZjZlNjAxNDgxN2Y3YzAwODBjMjU5NWYzYmZlZTI1M2I2MDA2ZjE5YWE0ZWQ2YTcyZDYzZjBlYjQ4ZTZiOSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjAsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSJ9"
+        },
+        {
+          "resource": "repo://data-dictionary.md#L131-L143",
+          "version": "repo-lines-v1:sha256:5837feccfcd77ee1485369c6b7d130dc02f6a093b7f34c33ff8b7955500a2aa8:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFmMjVjODJiMDFjZmU2NjI4OGJiNmMzNGIzZGZmM2Y1NjRjNGY1Yzc4ZjU3Mzk5YWU2NWEyYjg1MjQ3NWJiNzIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZhMjkwNDA3NTk2ZDYwYTMyMTcyYjNlNzUwOWQwMzBhZDg0YjU5YmZjNTBhYjFhZjJhODk1ZGRkM2QxMWMyYTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImM5MDM3MDhhNDFmY2M0NTI3YjY1OTI3Y2E4OTRmMzVkNjJkODJmNjUwYmY3MTNhMWI2YmMwMTBjMDMwYzJhNDIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjM5NjgxYmY0MjNjODYyZjVjN2RjYWQzMmE4NmRmMDU2Mjk1NjEzNzVjNDdmZWFkYzVkM2ExYmFhYzdlMzRmMzgifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_0d2f1897315d4ecabce19384a98c332f",
+      "statement": "评审要求生成 wiki 的 PR 至少有一名 publisher 评审，核对源文档证据、密钥与隐私脱敏、指标 SQL 可在只读库执行，因为生成内容最终会被写入 kb_chunks 供有权限的用户检索。",
+      "evidence": [
+        {
+          "resource": "repo://sop.md#L18-L23",
+          "version": "repo-lines-v1:sha256:fc88aa81e5eb04935241a4bf8f8e1c44ab0c12e414c2b6ed292f190073cae20a:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNDRkOTU3ZTYxMmI1OWY2YjY0MzIxZTBlYTYwMDdhYTg5MjVjYjgxOGQ1ODIzM2M1MWU4YmNmZjEzY2M5NjlkYSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYTkyN2E1Zjg1YzBkYzU5ZmU3YjZiMDg2MmZmYmI5NjRmMWQ0YTY4ZTZiMjZmMTUyZGRmNmJmZWU1YzZmZGVjNCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZGZjM2IwYzM5N2UyZGQ3OGY2OWU2YjhkMGFmNDBhOGU4YWI1MjRhYzJkZmZmYmU5MWQzNmY5NzNlMWE5OGZlYSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTI0YjE1ZjVkNGQ0ZWRmNGE4MzFlNTE2Y2Y0ZjIzZWMxMGU5NDdkY2Q5MWU0YmQ0MjM2MGViZTkxMWJjZmU4YSJ9"
+        },
+        {
+          "resource": "repo://sop.md#L41-L45",
+          "version": "repo-lines-v1:sha256:b76a330ef0558258e2814f770c324e0c9e3975119e7c5b2b3878c7bd41759bd7:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMDM2ODUzNTBmNDcwMjA3Mjg1NjRkN2ZkZWQzNWE0ZmU5NWExY2MyNDk0ODIzNDc5NTE1ZWQ2Njc5NjhjZmM2NSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDdkY2JkMDM4Y2U1OWU4MDY4NTJhY2UyNzk5YjE4YjUwNGE2YmM0NWY5YTQ3M2RhYTc0NWU4ZWMxOTZjYmMzNSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYWI5NmVhYmFmMTRkZmM4OGE1MDkwYjlkNDFiMjllMzMzYzk0ZTgyMzM5OWVkNGU2MmI2YWM5YTU1NzgxZWY5MCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZGRlZmI5Yzk3YjYwYmFmNDRiYjAzYjYyYWVmYmI2NTY2NDJjZDIyOTBmNTc3M2ZjYTJmZTQ2ZWM3Mjc0MTgwMiJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_3a6b0311771245d7b10f9e68b25d8c32",
+      "statement": "AGENTS.md 约定 openwiki/ 是生成物、不应手工编辑，应修改源文档后由 OpenWiki 重新生成。",
+      "evidence": [
+        {
+          "resource": "repo://AGENTS.md#L14-L14",
+          "version": "repo-lines-v1:sha256:ab53953bfb72c1262bbae2eaca72cabf1af49927a0bba1157b2d5bdb285c4bd2:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYWI1Mzk1M2JmYjcyYzEyNjJiYmFlMmVhY2E3MmNhYmYxYWY0OTkyN2EwYmJhMTE1N2IyZDViZGIyODVjNGJkMiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYWI1Mzk1M2JmYjcyYzEyNjJiYmFlMmVhY2E3MmNhYmYxYWY0OTkyN2EwYmJhMTE1N2IyZDViZGIyODVjNGJkMiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNjZjYjMwYThmOTQ4MTMxNDkwODJmM2RjYjkxOWRiMTJmMjIwYjMxYTI5NWZiZWU5NTM1MWNmOGYxNGJhZGEyZSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjIsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMzA4OWRmOTNmOGJhNTdhNGRkYmZkOGYwMTM5NjJjMzk3OGNlNGRiNjgxOTljNGRhNjY2NjQ5YjA5OTZjZWRhOSJ9"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.7.2",
+    "at": "2026-12-28T03:07:14.186Z"
+  }
+}

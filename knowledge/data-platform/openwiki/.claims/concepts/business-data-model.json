@@ -1,0 +1,274 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:5996cae07ea8b1934950319a1150c0a75e18ffe0cf80e6f3cb8b75658c99bfb6",
+  "claims": [
+    {
+      "id": "claim_73619b2b0bd845be94cd22b8623cf5a8",
+      "statement": "`da_sys_user` 以 `user_name`（varchar(30)）作为主键，是 DataAgent Pro 的登录账号表，并以 `password`（`sha256:salt:hash`）、`user_type`（00 管理员/01 普通用户）、`status`（0 正常/1 禁用）与 `del_flag`（0 正常/1 已删除的软删除位）承载认证与账号状态；它必须与业务库既有的 `sys_user` 区分，后者在知识源中没有任何字段定义。",
+      "evidence": [
+        {
+          "resource": "repo://data-dictionary.md#L7-L20",
+          "version": "repo-lines-v1:sha256:06bf670893fa46ae2df1e42ae5d0c875549b5b9df165c38d165d4a306a59769a:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFiMTg2NjdjNGQ4NzY3ZDZlNDI5Y2I5ZGQ5MzM2NjQzMDZkZWIwNGEwY2VmOTJhNmIxYWQxNzNhYzBkMjJkOTMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImRkNWEwODFkNWQzMjhkZDBhZDkxODBkODE5YzFkMDQxNzc2NWMyZDdhYmE5ZDA4MjExNjdkN2U2NmMxMDYzMzMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImM5MDdiZmI4NzY2ZDhlMmZlZjI0OGEyNDE5MDUxZjdiOWZjMzI1YWIwYzJiYzUyNzMwMmE0NTBjNzQ0NWM5OTciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjU1YWFlOGJlMDAwZWMwZGJjMGY5OTdjMjY4NTI3OTM2ZDY2NGE0M2RiMDQzNTEzN2MyZjA0ZDRhMmIwYmMwMmMifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_073bd96f8a66456190f62ab1650eb35e",
+      "statement": "`da_sys_user.login_date` 是 varchar(20) 的最后登录时间且只保留最后一跳，因此指标中的「活跃用户数」（按 `chat_sessions.user_name` 去重）与“登录活跃”口径不可互换；需要在口径说明中显式改用 `login_date`。",
+      "evidence": [
+        {
+          "resource": "repo://data-dictionary.md#L19-L20",
+          "version": "repo-lines-v1:sha256:53097beec83153556f865a0dfaaa161739f38494f0bc94789cead686c23c4480:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiM2I1ZmQ2ZTc1MWRjM2I1YTcwZTRjOTA0M2EwMmUwMjNmMDdhZTA2MGQzOGQxYjQ2ZWQ2NWU0ZGJmODljYzc5ZCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZGQ1YTA4MWQ1ZDMyOGRkMGFkOTE4MGQ4MTljMWQwNDE3NzY1YzJkN2FiYTlkMDgyMTE2N2Q3ZTY2YzEwNjMzMyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMmU5NzYxNmQyZDU4ZTczMGQ1MjE1NDgxNTdmMzU4OTE4ZGQ0ODYzMjFiOGQ0MDBmNmY5NjI1MDVmY2Q0MDVhNyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNTVhYWU4YmUwMDBlYzBkYmMwZjk5N2MyNjg1Mjc5MzZkNjY0YTQzZGIwNDM1MTM3YzJmMDRkNGEyYjBiYzAyYyJ9"
+        },
+        {
+          "resource": "repo://metrics.md#L23-L39",
+          "version": "repo-lines-v1:sha256:e176f9a32831ffd46355ca0cf2e15b54b4048b83c35f96fc16831f1ce281f6af:eyJzZWxlY3RlZExpbmVDb3VudCI6MTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjkzYWViZmE5ZTAyZTFhM2RjYWM0NzUzODEyZDI1ODcyNjU5ZmJiYTE3ODE2Yzg0ODk0YTE1ZGFhY2VjNDdmZDkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjczZThhZDFmNDE0NzQxMjU2MGZjYzNlYjFhZDg0ZWMzMjAyMTdiMDI5ZThjZGNhOWI3ZGM2ZTkxNWFmY2ZjMmEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjFkZmJhMjBmOWMyZTY5Y2FhMTBhNTdiNzEyMmI2OWY1N2EzYThmOGVmMTUwNWViZTExOTkyNTc1ZTRiNDkzNWMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijg4ZDA4NjdhMzhlNDE2NjU5YjAzMGRjY2VhMjE4NjE5YjM1YTg5NmEyYTY0ZjE0YjcxYWIyOTBhZjhjZWU2ZmYifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_28a2ef7e52c848b8b5cd464d415d705a",
+      "statement": "会话组表之间不使用 `chat_sessions.id` 连接，而统一用 `thread_id` 关联：`chat_nodes.thread_id` 与 `session_events.thread_id` 指向 `chat_sessions.thread_id`，且 `thread_id` 形如 `{user_name}:{uuid}`，前段内嵌所属用户。",
+      "evidence": [
+        {
+          "resource": "repo://data-dictionary.md#L24-L66",
+          "version": "repo-lines-v1:sha256:6f5605a6ce93a3fa9d202ca5132aef0eb71907a0480f9e720417ac98f371a324:eyJzZWxlY3RlZExpbmVDb3VudCI6NDMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImRkOTEyYTExZDQ1YTQ4OGY5MTlkMTg4ZGFhY2YzZGUwZjAwZTA5MzRhNDFhOTY5ZDU0NWZkOGIyMDEzNmFiMzYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFiZjc4ZWFkNDE5MTk4ODYyNzdmM2JkMWMwZjM5NzM0YWM0NTVlYmI0Yzc4NWM2ODJmMmU1MTRkODYwMmJhZWMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjU1YWFlOGJlMDAwZWMwZGJjMGY5OTdjMjY4NTI3OTM2ZDY2NGE0M2RiMDQzNTEzN2MyZjA0ZDRhMmIwYmMwMmMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImVjODNkN2Q0YWVlNzQ0MzY1OTk2Yjk5ZGZlNzJkMjI0NjU4YjU0MjQ1MjAzNWFlZTkyZGQyMjJmZDUxZjU3ZWIifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_d6cb5fd5f2f14c3d802c0caf6a8bb9bc",
+      "statement": "`chat_nodes` 一行代表一轮用户提问，`node_index` 从 0 开始标轮次，因此轮次统计只能靠行数（`count(*)`）得到，`node_index` 不能当作节点计数或用户数；追问与澄清也各占一轮，`question` 存的是问题摘要而非完整原文。",
+      "evidence": [
+        {
+          "resource": "repo://data-dictionary.md#L38-L50",
+          "version": "repo-lines-v1:sha256:e05979466aaab4a919399a94ac27557a9f525a182206092a0d51d34e129840b7:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRiZTdjNTlhMDRhNDNhMzE2MzUxYzAxY2I0ODJlOTExNTM4NjdmOGY1NTBkNWRlNWY5NDEyYTZmNjQyYjM1ODYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdjNmFkZTAxZmU5YmI0YjFkZDNjZDBlYjcyZDRhNDRiMTEzMmNlMmQyNWU3M2NjN2M5ZGNlMDg0YTk1NjJhNzkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImMwZDk3ODQ0MzIxZmJhYWYzMmI3MTEyOTQxN2M4ODdkZGNiOGIzMjllYWE3NDgwYWQ5YjVmZTgzZjA2ZTkyODMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImU2Y2NmMGM5YzNlNTFlODBkZTY4YTkzOTU5ZDJjZGJhNjdlZGRmMWZjZDE1ODkwNzI3OWYzY2NhZTg3MmJkZDkifQ"
+        },
+        {
+          "resource": "repo://metrics.md#L41-L56",
+          "version": "repo-lines-v1:sha256:3606add248bbf445d952a92406325e8e6dcc0d7beeb7f12c65c8be4c375a1a39:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjA1Yzc0ODlhY2UzZjAxODM2MmIxMWFiOGI0MDc3ZWNmM2IwMTAwYWZkYzZiYWNjNTg5MTYyNjUwODE3OTE3OTAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImUwYmI2MzRlYjUxNTQ4YzAyNzNjZTY2M2M0MGU2MDg4MjE5MDE4YjA2MTIyMjg1YzQ0OWI1MTRiNjRiODZhN2IiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjFiMjJjMTFlNDFlNjk4NDA3OWI1YzlkNDQ1YzAzOGY4YjI2MTU2ZmFkMzVkNjEwNjdiN2E4ZTk3MWIzZjdiZDIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImQ1YzBhYTY1N2E4Yjk2OGZkOWEyNTQ4YTE4MjZlYTRiNGY2YTliNmM3MDc0ZTUwMTgyMDgzZTczNDA0NGM4OTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_57f13134308e4080b119b33545511814",
+      "statement": "`session_events` 是 append-only 事件表，`event_type` 取值为 `user_message/sql/result/analysis/chart/error/plan/clarification/tool_chain`、`role` 为 `user/assistant/system`、`payload` 存 JSON 字符串，用于会话恢复、审计与事件溯源。",
+      "evidence": [
+        {
+          "resource": "repo://data-dictionary.md#L52-L66",
+          "version": "repo-lines-v1:sha256:f338ef6799c5dd5a64bb8a48013bbb02daddbd80a6e1191eb401233af7a90150:eyJzZWxlY3RlZExpbmVDb3VudCI6MTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY1YWY4ZjM2MzAyOGYzZmZhNWM1NWEzNzI1M2Q3ZTQwODJiMjQ1MDk3ZWZlNzI0MDJmZWI0Nzc0M2UzZTFiMWEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFiZjc4ZWFkNDE5MTk4ODYyNzdmM2JkMWMwZjM5NzM0YWM0NTVlYmI0Yzc4NWM2ODJmMmU1MTRkODYwMmJhZWMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImIzMmJiODBmNjEyZjkyMzE3YmNkODI4ZDcyNGIzOGM2YjhkMmI5NmZiNTA5ZDE4MmE5YmY1NTA5ZDYyNzNkM2UiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImVjODNkN2Q0YWVlNzQ0MzY1OTk2Yjk5ZGZlNzJkMjI0NjU4YjU0MjQ1MjAzNWFlZTkyZGQyMjJmZDUxZjU3ZWIifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_1f6d0e55b60e43808f0d9e7043678fb9",
+      "statement": "「工具链事件数」统计的是 `event_type = 'tool_chain'` 的事件行数而非工具调用次数，因为一条事件可含多个工具；精确统计工具调用必须解析 `payload` 中的工具数组，且 `sql` 事件不得计入工具链。",
+      "evidence": [
+        {
+          "resource": "repo://data-dictionary.md#L62-L65",
+          "version": "repo-lines-v1:sha256:6bcaf38c81173d51e17c50dcd2b1ccfb8c8d10be4e29b6f5a2a2472914dfc027:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOWMzMzBjN2JiZDVjZTI3OGRjZDYyYTEzN2E3MzFhYmE1NzkwOGIyZDQ5YzVkYzg3YzliMjdkNzNmZjg4NjcyZSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDViNDA2NzJiNjcxMDc0MzhkYTgyNmQ1NmJmOGMzMTQ1NDhiYWEyNDhkZGQ1MWI3ZGIzMGI4NzliYzUzYzhjOSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMTQ3OWFjYTI2OGYyZDBkYTAxMzgxNzdiNWVlMDJkNWY1ZWU2YWQ0ZTAzNDgxMTc2MjI0M2NlMzc1OGU1ODEyYyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYWExNTM3MmRlOTA2YzMwZjY4ZWUyYzE2ZjQwNmNjNzYyNTZmNWYyMzhhYjdhZTcxZTYyYjNhMDkyYmVmNzQ0OCJ9"
+        },
+        {
+          "resource": "repo://metrics.md#L76-L92",
+          "version": "repo-lines-v1:sha256:97bd1f44ee08c3da4ae97e51a0f071723b57555e5b13ed1eb54dacb5830ae31d:eyJzZWxlY3RlZExpbmVDb3VudCI6MTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjhmMDE4YWJiMmYxMDc5NGVkNGEzYjY0OWRlYTMzMjIzNjM4NTQwYTAzMTVkYWZmOGVjMzgzODM4NWNiNmEzZGQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjYxZDNjYjZjZjY4YzkyMTc5NjBmN2U1ODM3YTVlMjQ0NzI5YzQ0YTFkMTgyNWIwNjNiMDcwOGEwYTBiNWNkYjEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjRhMDI3OTYyNjE2ODc2MjFhMDZlOTExYzVhNmI5YTNjMjNjOWQxMWJjYTAwMjE3ZDg3NjFlMzNjN2FiY2NiOTEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjIyZTk3ZDJhZGJjZDU5NjEyNGJmNWFlM2I2ODBmN2YzMDk3YzhlY2U5ODJjZjViMThhZjQ1MTgxZWRhN2NlNjEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_f0386b8fbf404950bafa32cb55a9a7fc",
+      "statement": "`chat_sessions.archived`（1 归档/0 活跃）是会话类指标的前置过滤条件：会话数、活跃用户数与平均每会话轮次都只统计 `archived = 0` 的活跃会话，并按 `chat_sessions.created_at` 归属统计周期。",
+      "evidence": [
+        {
+          "resource": "repo://data-dictionary.md#L35-L36",
+          "version": "repo-lines-v1:sha256:bcf5bb3f4700e26c46f12119d71d20f2da6c13acfcc740415ba5175dba90d2f0:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMGIzYzc5YmE2MGUxZTQyNDdkYzI4YzI3ZTYwM2I2MGM3NmRmMzBlNWM1M2E4MGM4ZWQ3NzIzYzY4MDAxOTJjZiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNTU2OWQ4ZWQwZGExZjU3OTdhMDE2YjA5OGE0MGY5ODU1NTA1NDRkMjkxMzVlNTA2NGVkNjUyYTI1ZjViYjRlNiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMzcxZDI5MjhhYTcyZjdkNmVmN2FlZjYxYjM5NzQ5NGY1NjU4NGFiOWFhYTdiMGU4ZDIxMzdmYWJlNmFlNDFlMyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZGJhZGYwZDNlN2Y5ZmYzZmViNTYxMzQxZTA2NTQ0ZjBjMzJlZGE3ZmFjMmVhOGNjMjVlZDhjZDhlZWFiN2Y5NCJ9"
+        },
+        {
+          "resource": "repo://metrics.md#L5-L74",
+          "version": "repo-lines-v1:sha256:da451bab551eebfd67fe945297652e4fad74d6ef8fce8dc7bf9ff1bc7bd67f9b:eyJzZWxlY3RlZExpbmVDb3VudCI6NzAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY3MGFiZDVkZTRkZDg3ZjhiYWJjZWUzZTY3ZWQ5ZDkzY2M4YzMwYmE2YTY5YmY5YTJlYmRiODI2OWFmMjk4NzMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE4YjA5MzZmYjAyNjFjOTY1ZGIxZWI5M2Y3YjM3NDU1MDNkYTExNGVhNDdiMDZhNTZkNjhhMTdmMDY4NDJmODkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImJiYWM1M2VlMjljOGI3MjAxMGVkZDA1NmM3MTA0NjYzYTliZTNjNjQ5M2JlN2I1NDAyZmNjMTBjMmZhZGRhMjIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjQ3YjQ3MWU0NDRmODRlYjA0YjFkMDdmMzgwZjU0MGM4Njc4NDUwZWFmNmUyNjkwZDBmZmRjODk5OTZmN2M0NDEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_91ddaab8739c4876a2a13e040bb0a82a",
+      "statement": "「平均每会话轮次」的分母是周期内创建的会话数而分子是该批会话关联的全部 `chat_nodes`，分子不带周期条件，因此会话跨周期时会把周期外轮次算入，报表需注明该偏差。",
+      "evidence": [
+        {
+          "resource": "repo://metrics.md#L58-L74",
+          "version": "repo-lines-v1:sha256:ec6517a92e9f5ed73c0709e8b6751cd00cdd40f776edb3eca0b5467a2e8b38eb:eyJzZWxlY3RlZExpbmVDb3VudCI6MTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJhNzNmMmFmZTkwYmUzNzY4MDhlODA3ZjljMWI1NWJkNDRjMzY4NjVkYmYyYjZkM2NjZjhjZTZiZjA2NDJiNTIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE4YjA5MzZmYjAyNjFjOTY1ZGIxZWI5M2Y3YjM3NDU1MDNkYTExNGVhNDdiMDZhNTZkNjhhMTdmMDY4NDJmODkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjdjZWIxNzM3OTI2NWRjNWQ0NzI3YzA1MDhkMzM0NDZjYTVkMjVkODhhMjI3MjVkNzZlMDAxYWI1MGZhNDNmY2IiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjQ3YjQ3MWU0NDRmODRlYjA0YjFkMDdmMzgwZjU0MGM4Njc4NDUwZWFmNmUyNjkwZDBmZmRjODk5OTZmN2M0NDEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_1a7925a2f1464b9c8ed58ae2894c0a4e",
+      "statement": "知识库组的四张子表（`kb_space_member`、`kb_document`、`kb_wiki_version`、`kb_audit`）都以 `space_id` 关联 `kb_space.id`，而 `kb_space.slug` 是唯一短标识、对应 Wiki 目录名，只用于入库时定位目录而不作连接键。",
+      "evidence": [
+        {
+          "resource": "repo://architecture.md#L29-L36",
+          "version": "repo-lines-v1:sha256:7bcde1212e8824746154957308d98707fdc0e56d540f29159cecf071abf20276:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNDM0N2M2YzBhNTgzODAxZjlkYTBkYWQ3ZjRmNmQ1M2Y4ODM3ZDUyNTdmMmM0N2VhNTA0ZmU3YzI0MjdjZWMyNCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMWZlZDIyYTRmMjkzYmZiZjdhZTBjYjQ4NmE4OWM4YzQ3NTJiNGM0MjNjYzhjNWNlZTQyOGE4YTljNzNlODBhMyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMzE4MjI2MjAxNjNhYzcwNWNkMjU0Zjk4ZjRjNTBhOTA1ZTJkZGI4YzQzMzk2NTE3ZGE3OGI3MGVmNDBjMTQ3NCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYWIzODRjZjhiYWNkN2IxMGU5ZTFlMGU0NTYyNDExNGQyOTU4YWJmZjczYTM4MzkyMDg2OWY0MmIzMzE4NWYxNSJ9"
+        },
+        {
+          "resource": "repo://data-dictionary.md#L70-L143",
+          "version": "repo-lines-v1:sha256:46099c550ea595e3d2cf18956a65de2f27456a7d3c654447973daf37871dd387:eyJzZWxlY3RlZExpbmVDb3VudCI6NzQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjBiMTVjOWE5Yjg3NDYyOTM1MjFlOGEyODkzZmIyMmIzMzczNDZmNDI1ZjVkMGJjNjYyMTljNzZmZTNjODczMWQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZhMjkwNDA3NTk2ZDYwYTMyMTcyYjNlNzUwOWQwMzBhZDg0YjU5YmZjNTBhYjFhZjJhODk1ZGRkM2QxMWMyYTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImVjODNkN2Q0YWVlNzQ0MzY1OTk2Yjk5ZGZlNzJkMjI0NjU4YjU0MjQ1MjAzNWFlZTkyZGQyMjJmZDUxZjU3ZWIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjM5NjgxYmY0MjNjODYyZjVjN2RjYWQzMmE4NmRmMDU2Mjk1NjEzNzVjNDdmZWFkYzVkM2ExYmFhYzdlMzRmMzgifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_c03f685c9ebd4d3790d195f69524f962",
+      "statement": "`kb_space` 以 `type`（personal/team/org）、`status`（active/archived）、`owner_user` 与 `active_version` 描述空间；`active_version` 是线上生效 Wiki 版本的指针，与 `kb_wiki_version.status` 是多行历史中的单行选择关系，回滚只重新指向它而不产生新版本行。",
+      "evidence": [
+        {
+          "resource": "repo://architecture.md#L38-L44",
+          "version": "repo-lines-v1:sha256:d0eeb34ded4c35715b30269576a965862e0be5eaa1376e768b435d012ccbd104:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYTk5YzYxZWFiMTAyZWZjYmU4ZTAxOWFjYzJjYjIwODNkYTk3NzU1YThkMjA1Njc2MjU1Yjk1ZTU2MGU4NWNkOCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMmI5NjE5OTY0MGE4YjU2ODk5ZDQyNDJkNjcyNmE3YjU2OGM5MGMxMDRiNjEzYTMzYzE4ZWE0ODhhMGQ2MWIwMSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNTkwOGNhZDllNzQxNmM2MTM2ZDdiZjJmOTViZDJkMGM1YmY4M2M4Njk5M2Q3OWVjZWRiYzBhNWUwZWM3NDQ1ZCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNzNiZDI3YWRmMDY0NTA3OWE2ZWFmOGUyMWFjMWVlODBkYTY0YmFiZWIwMjFmMWZkMjU4MDJhN2MzNDQ1Y2RiOSJ9"
+        },
+        {
+          "resource": "repo://data-dictionary.md#L70-L83",
+          "version": "repo-lines-v1:sha256:0eb0dd6e3f561a3b1b36cd9a186fa7ce12803baead5170c23ba5283123651934:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjBiMTVjOWE5Yjg3NDYyOTM1MjFlOGEyODkzZmIyMmIzMzczNDZmNDI1ZjVkMGJjNjYyMTljNzZmZTNjODczMWQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjgwZTFlNDNhOTYzYTFiNGI5OTRlNWE4ZDE3ZTJlNmY4ZjJmMDg1MzYwNmVhOGQ1ZmY2NTExMTBlODI2ZTg5ZjYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImVjODNkN2Q0YWVlNzQ0MzY1OTk2Yjk5ZGZlNzJkMjI0NjU4YjU0MjQ1MjAzNWFlZTkyZGQyMjJmZDUxZjU3ZWIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjdiZDM4MzAyYmM0YTgxYWY5ZjQ0N2VjZjMxMjBjOGQxYjI4MmJlYzIwNjY0ZGI0ZTM2NTNhYmJiMmZjODdiZTEifQ"
+        },
+        {
+          "resource": "repo://sop.md#L29-L39",
+          "version": "repo-lines-v1:sha256:2251b678f89a8c6e8392d84abf42b80703b6dd6283b37290b2b308cada76cc8c:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY3YTdiZDVmNzAyZjU2ZjlmY2M1MTVmY2IyYWU2YmNkMjNmZDM1YzM1NDdiODQ2ZjU2MTU2ODQxOGVkYWY1NGQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjNlNWU1OTIyOTI5MWNlNjM5Y2ZjYTU2N2MzZWZlNWViODZhMmIyN2Q2YzdmZjhlNmEwODAxY2MwZjAzYTFjZDkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjI2MjJiZDZkNjI3ODdkNmM3OGQxNmYxMmY2ZjIxNzE4OTUyNWUyOWU1Y2EzOTMwNTg3ZjFhMzk0ZjQxMDk1NWQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImM5ZTU1NjYwZjUzM2JkNGNmYmVjZDJhMmIzMTk1NWUwYmIxZGNjNjNiMzdkNDJlMDRiZDJhZTg2MGRjZTk5OTMifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_10a27d37e28047d4a4d352c8b6ca686b",
+      "statement": "`kb_space_member.role` 取值为 `viewer/editor/publisher/owner`，把空间成员与 `user_name` 账号关联，构成 team 空间的角色化访问控制。",
+      "evidence": [
+        {
+          "resource": "repo://architecture.md#L21-L27",
+          "version": "repo-lines-v1:sha256:21eb3e81ea78ac368bbb385fb7dcfe8ff89f682b96e809aeaa52f928d2af273c:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNjYyNWZjZjI2ZGViYjA2YjZmYTE0M2RjOTU4MGRjYTNiMGIxNTdlYmNhNjg3YmQ5NjE2ODA5MjY1ZTE1NmJmYyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYzMzN2YzNDkxNTU5MzdlZjEyNjRmYWRlYTgxNTk5ZjEyMTkxYjc0Y2Y3MmI1ZjRiMThkNmZiMzk0MWE5NDFiNiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYTljOWU1NjRlMjM1MWRlZTdiODlkMmE5MTdkYTQzNjEwOWIwYzRjZWU5OThiZDIyODc1MjVhMjk4MTdmMGZjOSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOWMwY2FjMDExNjE2Mzc3MDM5ZTMwNzExOWM1ZDM2NTI5YmQwMzM3ZWU4Mzc2NmI3NzhjNDUwNzFjNGFmNDJiZCJ9"
+        },
+        {
+          "resource": "repo://data-dictionary.md#L85-L95",
+          "version": "repo-lines-v1:sha256:375eb5d497b55dcd984c47a903fb6a98a5874ea11a57a1e415ffc92c86a47495:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE2MmRiN2I4ZGFmMzViNWQwOTE5YjBlZDZjYjI3ZjZjOTIwMzMwNTgwYjU3NDI2NjVjZmMzOTZmZjcwNjQ5YjkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc4MTljNmMzMzhkNDQwZTM3NDdlNjkxZjEzYmM5MGM0N2NhM2Y0YTdlYzc3YzNmZWE2NmM5MWI4N2QzYzdjNmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjY5MzAwNTE5NmQ5OTQ0NjI1MGZmMWNlMDRjODA4YTNiNDUwZGVjM2YxODg5Y2UwNjliNjFhODk3YzI0YjYxNjQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjU2OGJiODQyMjgxYzdiZmNiMDgzNmE3MjI1MzgyNjA0ZWIyODhlNDdmYjU2MDgwODBmMmVkYTYxZTE3NGQxOTYifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_e404b9935d9e4fe896fffe06ab584449",
+      "statement": "`kb_document` 按版本保留：`version` 存 Wiki 版本号或字面量 `uploads`、`source_type` 区分 `wiki`/`upload`、`status` 取 `draft/published/archived/stale`、`deleted_at` 是软删除时间；同一页面会因版本不同产生多行，因此统计“当前页数”必须附加 `version = active_version or version = 'uploads'`，而“知识空间文档数”口径刻意不加该条件，只排除软删除文档。",
+      "evidence": [
+        {
+          "resource": "repo://data-dictionary.md#L97-L114",
+          "version": "repo-lines-v1:sha256:3e6de369311f5276284c36d18229fb7d7c95b85578103336b33c7cd815ba7c11:eyJzZWxlY3RlZExpbmVDb3VudCI6MTgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU5MjEyNDMxNDE0OTZmYzQxMDEwN2Q0YWNkZjI3NWRhMDZlYzQzOGUzYTA5Njk2OWQxMTBiOWYyNzVhZDY2YmYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU4OTljMWYwNzU2YjhhMjFiNzRiYjExMTczYjhmOTVkMTJhMDg2OTRjZDU2ZTNhOTJjN2U5ZjAxZjI5NjNjZDciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjA3MWE4YjMwNGJmMTg4ZDZkZmE5NGIwMTRhMDc3Y2Q3YTU4MjE1M2Y5ODYwODUzZTJmZjg2YTJhYzNkNGIzYzEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjRkMWZkZTA5YWI2MzgxMDk3ODYwZjEzMGFlZjA3MDQ1NWY1OTViYTQxMzlkNGMzN2ZiZTNhMTAxYjg3YWVhMWEifQ"
+        },
+        {
+          "resource": "repo://metrics.md#L127-L145",
+          "version": "repo-lines-v1:sha256:358aac71c9c036d3598d9a9a0ec331acaaaaa154b2a2d332ab589c3a25953c15:eyJzZWxlY3RlZExpbmVDb3VudCI6MTksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxODI0MjI5NDczNzU1MjFmZmEwZTcyMzFiNzVhYWI3YjRlZTkyODEwNjRkNjFjMGRjNDYwYTI0ODczMzNiNjQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdmYTlhN2UyZDAxMjZmYjI2OTY3ZDM3OGY2NTMwOWVlYTRkZTMxMDBiYThkN2RjMTM5ODNiOGJmMWVkNzczOTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImM5NzVjYjczZDlmYWY3YTMwNGZiZjIyMmQyMDgwYWFmYjg0YTJkMWZhYjdhNTEzZDc3MGJjMzI2MWMxN2U0ZWEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_c83534e8c8d24731848947da12a070e8",
+      "statement": "`kb_document.status` 与 `kb_document.deleted_at` 是两套正交状态位：只有 `deleted_at is not null` 才算被删除，`status = 'archived'` 或 `'stale'` 的文档仍然留在表内。",
+      "evidence": [
+        {
+          "resource": "repo://data-dictionary.md#L108-L114",
+          "version": "repo-lines-v1:sha256:36539e3951c94cfcca07f28a2f3699984b0c06f8c53e25de4b9396b67726fb53:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMmY2NDNkNGE3MDQ0YjUwMjE0M2VkMzU5N2NmOWZmNGQ0ZWNlMTYzMWNlMTE4NWIxM2ZjMDFmZTIxZmViMWQzNSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNTg5OWMxZjA3NTZiOGEyMWI3NGJiMTExNzNiOGY5NWQxMmEwODY5NGNkNTZlM2E5MmM3ZTlmMDFmMjk2M2NkNyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYWI4YzA0ZTE5YTkwZTU2MWNjYzBhN2E4ODBjYTlmZDg3ZTM2ZmY0MGE3ZjBkZjk4MTBhNDE5MDJiN2NlMjdlZSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNGQxZmRlMDlhYjYzODEwOTc4NjBmMTMwYWVmMDcwNDU1ZjU5NWJhNDEzOWQ0YzM3ZmJlM2ExMDFiODdhZWExYSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_9754d9856cf1467faa40727ed5d4c991",
+      "statement": "`kb_wiki_version.status` 的四个取值 `building/published/failed/superseded` 构成版本生命周期，每次 GitOps 发布用 `version` 与 `commit_sha` 钉到具体 Git 提交并回填 `document_count`/`chunk_count`；「Wiki 发布版本数」只统计 `status = 'published'` 且 `published_at` 落在周期内的行，排除 `superseded`（历史版本不重复计入）与 `failed`。",
+      "evidence": [
+        {
+          "resource": "repo://data-dictionary.md#L116-L129",
+          "version": "repo-lines-v1:sha256:8018d194c24814e62bfab449a8a6f0afa8ed2a42d9e26177ce02743dc653404d:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjYzZjQ0YTU3MTU2OWRhMzBkNTJjMDg0MGEyNDdhY2NiN2QzOGE5YWU2NDNhMzcyOTk2NTQ0M2ZiYTEyNzhmOTkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc0NDk2NWMyMWQyZTVkYjQzZTY0YjU1ODYzMjJhMmEwNDQwMjIwMzNlMTkxMzFmYmI5NzkyMTEzZTk4NmJhMmMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQ3ZmRjMzlmOTE3Y2MyODFhNWNhMDg3NjU2ZTdiZmU2YjNiNmJhZTUyZDA5YzdiYmEwYzYxMGMxOWNmYzBiNDQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjQzOTg1YTViYmZjNDBiMzNlNDg2Y2YzNWU3N2M0M2NmNzVjMmM5MTAzN2UzNWViYmZkMGUwNGU5NzQ0MGVkNzIifQ"
+        },
+        {
+          "resource": "repo://metrics.md#L111-L125",
+          "version": "repo-lines-v1:sha256:70e6938667c0fa69e10011053d54afee49118568be74ab18dd2c1ceebe0dd688:eyJzZWxlY3RlZExpbmVDb3VudCI6MTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ0NzVmNTE3NWJkZDg3YzEwZjllYjBmNjI2NGZmYWNmZjk2YjAxYzNkN2FmNjcxNTkwOWQyN2NiZTQyOTQ2MjIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ3NmFkMjQ5ODM2YTUxNWZjZDNlNmI1OWE4OGFhZDVkOThiMzE3NTg4MDFiM2JkZGZjNzA3MWQ3ZDgzZTQyNDAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjZjMzRhODA3MDE1ZWUzOTY1Yzc2YWUyMDU3OTE0M2E5YjI1M2Y3ZDFhZGM5MTY0MzljOTk3OTYyMjhkNzYzZmQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImU0ZjBkYWY1YjhiMmRmNDVhMzYyMzA3ODllNGYzOTRmZGNiYzAyNmRlYjJiNzg3ZDRiZWE4OTRiYjNkNDI0ZTMifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_6869d28a75274227a06649f01e7580f5",
+      "statement": "`kb_audit` 以 `actor`、`action`、`target_type`/`target_id` 与 JSON `detail` 记录知识库侧变更；文档约定发布、回滚、成员与文档变更以及发布事故处置全部写该表，排查时需与 `kb_wiki_version` 交叉查看。",
+      "evidence": [
+        {
+          "resource": "repo://architecture.md#L46-L51",
+          "version": "repo-lines-v1:sha256:47aca765323b3370f863c40c3c4c40bda06469ef551f66ffbae7943b5216299c:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYjJmZDcxYzIxNWExZmNkYzY0MThhYjNlYjUyMDJjMjMxYmNiMDE1NmUwYWY0YTY0YjhlZThiMjNjMzhhZDMwNCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOTliMDAxMzBjNjUyZGMwMTE5N2JkOWM2NjAzOWE4OWFjMDRkNzcxNmVjY2Y2OWVjMmQwNWVkMjQ4ZWRiMmZiYSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiODI1N2Y4YTBmYjlhOGNhNGI1ZWQxZWM4YTEwMzg2YmU1NjFiNGFjZDhiMjA4MWViNzk1MTRiYzFmN2UyNmI1ZSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjAsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSJ9"
+        },
+        {
+          "resource": "repo://data-dictionary.md#L131-L143",
+          "version": "repo-lines-v1:sha256:5837feccfcd77ee1485369c6b7d130dc02f6a093b7f34c33ff8b7955500a2aa8:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFmMjVjODJiMDFjZmU2NjI4OGJiNmMzNGIzZGZmM2Y1NjRjNGY1Yzc4ZjU3Mzk5YWU2NWEyYjg1MjQ3NWJiNzIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZhMjkwNDA3NTk2ZDYwYTMyMTcyYjNlNzUwOWQwMzBhZDg0YjU5YmZjNTBhYjFhZjJhODk1ZGRkM2QxMWMyYTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImM5MDM3MDhhNDFmY2M0NTI3YjY1OTI3Y2E4OTRmMzVkNjJkODJmNjUwYmY3MTNhMWI2YmMwMTBjMDMwYzJhNDIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjM5NjgxYmY0MjNjODYyZjVjN2RjYWQzMmE4NmRmMDU2Mjk1NjEzNzVjNDdmZWFkYzVkM2ExYmFhYzdlMzRmMzgifQ"
+        },
+        {
+          "resource": "repo://sop.md#L63-L73",
+          "version": "repo-lines-v1:sha256:9ad3b1bfea6070565c53f1615b5e04530a1a2b931b098c34efca71505e441c36:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImJiZjViNWYyYjA2ZGRmZGI3ZjY3M2NlMTg2ODNkZmVjYzFhYjBlNTUxMDE0MDVkZWFjYzAyMmUyMjQ2NzRiZjQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjIyYzU3MGFlMGQwZGFkNjM4MTA0ZTc4NGEwMDFhNGM1NzkyNjUxMTc1ZmVhZDZkOWMzNjNlYzNkY2U5MWIyMjIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjViNzc0NDcyNzg4YWMzM2QwNGQ0NzU1MmIyMTg2YTgxNTFlNjNmNDJjNDllZTFjYWQ5ZGVjMzQ2MjRhNjgwNjEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_459be65b92fe4462875de0fbe66249c3",
+      "statement": "`approval_records` 以 `task_id` 标识审批任务、`action` 仅有 `approve`/`reject` 两值、`owner_user` 与 `approver_user` 区分任务所有者与实际审批人；审批人不得批准自己的高危操作是文档约定的人工约束，表结构本身不禁止同值。",
+      "evidence": [
+        {
+          "resource": "repo://data-dictionary.md#L147-L159",
+          "version": "repo-lines-v1:sha256:4d8f9d517c98366ef7582b625ec19aeaf495c580bf5ac86c72b5dccc562b4af9:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjUyNWI5NzkxMGI3MDYwZjhmODBjNTVkYjgwZTk5YmVmNzUxNzJhNTNkMjQwNGEwMDIyNWQwOWEyY2RlODRiNDYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImExZDMzNGI4NTUzNmMwODg5NjA2ZmZjMDJjMjAzMGJkZWY5MTc1NjVjZWYwZDk3NzVhZTk1M2IwZTRlYTJmODEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjM5NjgxYmY0MjNjODYyZjVjN2RjYWQzMmE4NmRmMDU2Mjk1NjEzNzVjNDdmZWFkYzVkM2ExYmFhYzdlMzRmMzgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjhlYTczMjUyYzIyZWExNTYwNDEyNzEzOGUxZDhkZTQ0NzQ2MjdlZjMzYWNiNTkzMDM5NWYwMzQyNmIwMmZhMTkifQ"
+        },
+        {
+          "resource": "repo://sop.md#L59-L65",
+          "version": "repo-lines-v1:sha256:aa4a7699e4a4b4d741fe377f5e755ebd652da17b206dc30a5595555b4e6b450c:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYTU0MjAwYjM1OGUzMTI4OGFhODIyZDNiMThlYzU4NTNjZDAzZmFiYzA0NTcxNGYzMzhlMTVjMjEwNzc2NWE5NSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYWQ1ZDcyOGUxOTUwMThjNWQxMTcwYjJhNTYzOTBmNjg4NGEwN2E1NmZhZDNjZDk4ODQxNDc3YWNhN2M1NDNlNSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMTY2OTk5ODIxMjg4N2UzNmZmMmUxY2Q3OGNkNTA0NWZkOTcwNmJjMDUyNzgyZWZiNDg1MWM2ZGQ2NTNhOGYxOCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYThkZjkyNzkyYmRhODI3MGU1MjIwM2ExMDhlYmY1NTI3ODVhZmYzYmE2NmYyZWIzYjhjNmQ4OTM1NmQ0OGUxZCJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_c07f1a36062f48d79ebc00a3cd187163",
+      "statement": "「审批通过率」以 `approve` 记录数为分子、`approve + reject` 合计行数为分母，并用 `nullif(count(*), 0)` 让无审批记录时返回 NULL 使报表显示“—”而不是 0%。",
+      "evidence": [
+        {
+          "resource": "repo://metrics.md#L94-L109",
+          "version": "repo-lines-v1:sha256:1c9f2bc3655650bed7f60a4f5ab2b59bcad565231e755654f554d0d078d4839a:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdkYzc0MTBhYjFmZTA0NWEyZDMzMDNjZTExYTA1YTEzOTkyMDI0MGU3YWI1YzI0ODZkYzVkNmEwNDFlZWNmMDMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZhN2Q5YjQ1ZTUyOTUxNGYxOTBkYjhlOTk0NTUyYTI3OWI5ZDE2MjE5NWFlN2JkMWMzOGI0ZDcwYzk1MDczNzEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImI5MGM4MjRlNjBjZTAxNjhhODE3OTcyMzJhZDBkMTAxYmQ4ZWEyOTQyYzk1MjQ4NjZhYWY3NzBlNDhhMjUwOWEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjZkYjEwMzg0YTMzOTU0YjI5N2IxNDBlNWU3ODY4ZjY2ZTgyYzg0NTRkMWI3ODhhMjQ5YjBhNWVhNmZhNjU5ZmIifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_6a7f2bbdac634329909626942b49dfde",
+      "statement": "`user_capability_prefs` 以 (`user_name`, `kind`, `item_id`) 记录个人维度的 skill/plugin/agent/mcp 启停，`enabled` 为 1 启用、0 停用，属于个人偏好而非空间 ACL，排障时需与 `kb_space_member` 的权限模型区分。",
+      "evidence": [
+        {
+          "resource": "repo://architecture.md#L21-L27",
+          "version": "repo-lines-v1:sha256:21eb3e81ea78ac368bbb385fb7dcfe8ff89f682b96e809aeaa52f928d2af273c:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNjYyNWZjZjI2ZGViYjA2YjZmYTE0M2RjOTU4MGRjYTNiMGIxNTdlYmNhNjg3YmQ5NjE2ODA5MjY1ZTE1NmJmYyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYzMzN2YzNDkxNTU5MzdlZjEyNjRmYWRlYTgxNTk5ZjEyMTkxYjc0Y2Y3MmI1ZjRiMThkNmZiMzk0MWE5NDFiNiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYTljOWU1NjRlMjM1MWRlZTdiODlkMmE5MTdkYTQzNjEwOWIwYzRjZWU5OThiZDIyODc1MjVhMjk4MTdmMGZjOSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOWMwY2FjMDExNjE2Mzc3MDM5ZTMwNzExOWM1ZDM2NTI5YmQwMzM3ZWU4Mzc2NmI3NzhjNDUwNzFjNGFmNDJiZCJ9"
+        },
+        {
+          "resource": "repo://data-dictionary.md#L161-L172",
+          "version": "repo-lines-v1:sha256:2be4ccdf488f74a12dcf8a3c2945601caf17cb29d5fedc53498cf443fa644b16:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE4OTkwNmE4YjFlZmUxOGJkYTk1YjI2NWY2YjJkZWYwMzcwNmYxNjk5YWNlNTlhYjg0MTExYTI0N2YzZTM1ZTMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjNkZmQzMGU0M2ZlY2EzNjQ4MTViZGJjMTBkM2UxNDAxMWY2Y2YxMjBiMjk1MjEwODZjNWIxMWViYmYxODRmZWEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImM3MzFiNGEyOTVkYzU4MGQzYzA2MzRjNWM2MTcwZGEwMzYzOGZiNzMxMGJmZTZhZTM0YjA3Y2JiNjcwYjYzM2IiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_880b1a773d2c42f2bd2f8c0bae51313e",
+      "statement": "跨表口径的关键不变量是连接键与“活跃”编码不统一：会话组走 `thread_id`、知识库组走 `space_id`、用户维走 `user_name`，而 `chat_sessions.archived`、`kb_space.status`、`da_sys_user.status`、`user_capability_prefs.enabled` 各自用不同方向的 0/1 或字符串取值表达活跃，不可跨表套用。",
+      "evidence": [
+        {
+          "resource": "repo://data-dictionary.md#L1-L143",
+          "version": "repo-lines-v1:sha256:341c0ca0c5772380c90e713b7821b018d705b7e28a239786a82c653b6d896255:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQzLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiI0OTkwOWJkOTM0YjEwNGMwZDdjNTNmY2JkOGE4OTM3NGVjN2UxYzFjZWI5MzEyYzhiZTViY2FhZjk5Y2VhOTk2IiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI2YTI5MDQwNzU5NmQ2MGEzMjE3MmIzZTc1MDlkMDMwYWQ4NGI1OWJmYzUwYWIxYWYyYTg5NWRkZDNkMTFjMmEzIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MCwicHJlY2VkaW5nQ29udGV4dEhhc2giOiJlM2IwYzQ0Mjk4ZmMxYzE0OWFmYmY0Yzg5OTZmYjkyNDI3YWU0MWU0NjQ5YjkzNGNhNDk1OTkxYjc4NTJiODU1IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiIzOTY4MWJmNDIzYzg2MmY1YzdkY2FkMzJhODZkZjA1NjI5NTYxMzc1YzQ3ZmVhZGM1ZDNhMWJhYWM3ZTM0ZjM4In0"
+        },
+        {
+          "resource": "repo://metrics.md#L1-L145",
+          "version": "repo-lines-v1:sha256:b4401668c0b4796be9c7f4af14f237c81b14bc646632a79fc8d954744be1cf8c:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQ1LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJiZTdiODY2NDM5NjBmNDJkN2I1MDQ2MGE1NDgwMTQyOWU1N2ZlMDUwMDg4ZmY3MDc0MzgxNTFhYmU0YzE5ZmViIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI3ZmE5YTdlMmQwMTI2ZmIyNjk2N2QzNzhmNjUzMDllZWE0ZGUzMTAwYmE4ZDdkYzEzOTgzYjhiZjFlZDc3MzkzIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MCwicHJlY2VkaW5nQ29udGV4dEhhc2giOiJlM2IwYzQ0Mjk4ZmMxYzE0OWFmYmY0Yzg5OTZmYjkyNDI3YWU0MWU0NjQ5YjkzNGNhNDk1OTkxYjc4NTJiODU1IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MCwiZm9sbG93aW5nQ29udGV4dEhhc2giOiJlM2IwYzQ0Mjk4ZmMxYzE0OWFmYmY0Yzg5OTZmYjkyNDI3YWU0MWU0NjQ5YjkzNGNhNDk1OTkxYjc4NTJiODU1In0"
+        }
+      ]
+    },
+    {
+      "id": "claim_a081ae18972b478da1536a669bf59726",
+      "statement": "本页所载的字段、枚举与关系全部来自仓库中的知识源文档，本检出不含后端或 DDL 源码，因此这些约束（软删除、append-only、审批人不得自批等）只是文档声明的契约，无法在检出中核对建表语句或数据库层强制。",
+      "evidence": [
+        {
+          "resource": "repo://AGENTS.md#L11-L11",
+          "version": "repo-lines-v1:sha256:2cb3d4a4669bdc7a40d9807735df608bfe31d386067c999b750aac632c1b6d31:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMmNiM2Q0YTQ2NjliZGM3YTQwZDk4MDc3MzVkZjYwOGJmZTMxZDM4NjA2N2M5OTliNzUwYWFjNjMyYzFiNmQzMSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMmNiM2Q0YTQ2NjliZGM3YTQwZDk4MDc3MzVkZjYwOGJmZTMxZDM4NjA2N2M5OTliNzUwYWFjNjMyYzFiNmQzMSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOWM5MGE3YjU5ZmEwNjFhOTU2YzE5MTIxOTkyYWQ4ZDFmOTk2ZGMwOGE3YjQ1ODhlYjJjYjk4MzU0YjdmMTU0ZCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNjljZmFmYWEwYWRjYTI5NTQwZWMzZDIzOTkzYWQ1ZDYzYjhiMTA2MGFlNzk4NTk1OGM5MGY1OWY1NDgxZDE2NSJ9"
+        },
+        {
+          "resource": "repo://data-dictionary.md#L1-L3",
+          "version": "repo-lines-v1:sha256:72b42d2dc9672482064e7d7b318672c039d26fb2d6442902de9f85a1a280fec2:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNDk5MDliZDkzNGIxMDRjMGQ3YzUzZmNiZDhhODkzNzRlYzdlMWMxY2ViOTMxMmM4YmU1YmNhYWY5OWNlYTk5NiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOWQ3OGQ0Mzc2ZjRhNGY3NGRkZGM2ZmE5ZjYzZjc4ODRiMDQ0ZmQ4MDE2MjU5N2I3ZjkzNjZiNmYyZGJlZmI1MyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjAsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYzkwN2JmYjg3NjZkOGUyZmVmMjQ4YTI0MTkwNTFmN2I5ZmMzMjVhYjBjMmJjNTI3MzAyYTQ1MGM3NDQ1Yzk5NyJ9"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.7.2",
+    "at": "2026-12-28T03:07:14.186Z"
+  }
+}

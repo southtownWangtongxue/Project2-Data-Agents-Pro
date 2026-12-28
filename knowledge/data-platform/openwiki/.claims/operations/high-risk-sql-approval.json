@@ -1,0 +1,110 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:b84c4e302793e4114cbd4e679daca1087841791e865f01fc6a0e99c8e417cc91",
+  "claims": [
+    {
+      "id": "claim_11ad57befd184d38a8282c38d8b34ec5",
+      "statement": "sop.md 将 SQL 分为四级风险并各自绑定互斥的处理动作: 低风险（SELECT 单表、带 LIMIT）允许; 中风险（多表 JOIN、聚合、跨 schema 只读）允许但记录审计; 高风险（UPDATE/DELETE/INSERT、DDL、无 WHERE 的更新）必须审批; 禁止档（删库、提权、读取系统凭据）直接拒绝。",
+      "evidence": [
+        {
+          "resource": "repo://sop.md#L50-L58",
+          "version": "repo-lines-v1:sha256:152e714d0fcc262ac9d1ba1c82cf5b7c622d7bb01f0983f7eb8b47a3f5960ea5:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNDcxNjU3Mjg3OTNiZjMzYWUwZTIwMDJkNzBlMGNjNmJhNTA3YWU1ZWMxMTUyNjE1NTJkZjAxMDAxMzUzNmI1MCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMDFiYTQ3MTljODBiNmZlOTExYjA5MWE3YzA1MTI0YjY0ZWVlY2U5NjRlMDljMDU4ZWY4Zjk4MDVkYWNhNTQ2YiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMWI3MzEyMjNkMTJmZDYyZjI0ZjQyNzI2YTI0YWYyODE5YjQ5MTE3MDM2MzU1MzUyYzM4N2RlNzQwYjA3MWYzYyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiODQ5MzAxYjM2ZjJjZTU2YWYwYmFkY2RiZjc3OTZhN2YyZWYzZjQ4OWM1NTEyZGRlNzkzZDMwMmQzMTNlMTc1OSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_bf635b738a4c4a7d854f8260999641fb",
+      "statement": "SQL 审批流程固定为五步: Agent 识别高危 SQL 并发出 approval_required, 审批人核对 SQL/目标表/影响行数, approve 后继续执行而 reject 记录原因并终止, 审批结果写入 approval_records, 且审批人不得批准自己的高危操作。",
+      "evidence": [
+        {
+          "resource": "repo://sop.md#L59-L66",
+          "version": "repo-lines-v1:sha256:49fbd93e56e54fdb1a27845912a1c720ca356bb491dd0a1f8a4a8318b971720d:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYTU0MjAwYjM1OGUzMTI4OGFhODIyZDNiMThlYzU4NTNjZDAzZmFiYzA0NTcxNGYzMzhlMTVjMjEwNzc2NWE5NSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMDFiYTQ3MTljODBiNmZlOTExYjA5MWE3YzA1MTI0YjY0ZWVlY2U5NjRlMDljMDU4ZWY4Zjk4MDVkYWNhNTQ2YiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMTY2OTk5ODIxMjg4N2UzNmZmMmUxY2Q3OGNkNTA0NWZkOTcwNmJjMDUyNzgyZWZiNDg1MWM2ZGQ2NTNhOGYxOCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMTc5ZDRlMTkxODlmNGNiY2Y1YmIwNDcyZjdkYmJiNTE0ZTQ2NDk2Mzc1Yzk2YmUxMTUxYzAwZjVlODZkMTk3OSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_16570011c7f94b7b92d2d3f34b713086",
+      "statement": "禁止档 SQL 在审批建单之前即被拒绝, 因此不会在 approval_records 中产生 reject 行, 审批记录无法用于证明被拦截的禁止类操作。",
+      "evidence": [
+        {
+          "resource": "repo://sop.md#L57-L57",
+          "version": "repo-lines-v1:sha256:eb13a36a2af477358d277c406d8d362668eda97521406bd8354f5ab84dd07e96:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZWIxM2EzNmEyYWY0NzczNThkMjc3YzQwNmQ4ZDM2MjY2OGVkYTk3NTIxNDA2YmQ4MzU0ZjVhYjg0ZGQwN2U5NiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZWIxM2EzNmEyYWY0NzczNThkMjc3YzQwNmQ4ZDM2MjY2OGVkYTk3NTIxNDA2YmQ4MzU0ZjVhYjg0ZGQwN2U5NiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiY2NjOTFkMWNjODUzM2EwMjgxMmNhMzUxZDA3MjU4ODAyMGQ0Mzc2OTNmM2Y0YjlhNmNiNjA0NGU2MDQ2ODdjNyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiODQ4YzNiZWM5MTM4NjRlZjJhNWJjOTU0MDcyZTJiMGJlMDg1YzA1NTgwYjQzMDdjNTNlMjJhMmM0NWQ3MTBiZCJ9"
+        },
+        {
+          "resource": "repo://sop.md#L61-L64",
+          "version": "repo-lines-v1:sha256:09908ace516b296a72c0323069e65c9f41c064120664130736d4cfa70bce4d35:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZTg1M2Q4NDNlMTBmZTFhYjFlYWZiYTZkNjQ4NjEyZDZmMmFiZWE4Y2EwOWIwNzFjYjA1YTY4ODg4MzQzNjU3NSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNTViNTA4NzJlMzFiZDMxZDA1NmI2NzQ1NDJlNzBlMjY0YjM1NGU0NDkzYmFhYTQwMzNiZGE3MGVlZjAyZjAzMCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiODQ4YzNiZWM5MTM4NjRlZjJhNWJjOTU0MDcyZTJiMGJlMDg1YzA1NTgwYjQzMDdjNTNlMjJhMmM0NWQ3MTBiZCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiODFmNTFmZGVlMDU2ZTY4ZThiYzgxYmZiZDQyM2QzMjdlYjg2NTUzMGZlMDIzMDAyNzFmNzMwZGZmNTRiMGY4MCJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_30272d36fc284b95882e040f5c60b36a",
+      "statement": "approval_records 一行记录一次审批结论, 保存 task_id、owner_user、approver_user、action（approve/reject）、comment 与 created_at, 表中不含 SQL 文本、目标表或影响行数字段, 审批结论只能靠会话侧事件回溯到具体语句。",
+      "evidence": [
+        {
+          "resource": "repo://data-dictionary.md#L147-L160",
+          "version": "repo-lines-v1:sha256:18b85c306bb10759539dd951c06090baff820498035680be5faa63e2a0e4c5e2:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjUyNWI5NzkxMGI3MDYwZjhmODBjNTVkYjgwZTk5YmVmNzUxNzJhNTNkMjQwNGEwMDIyNWQwOWEyY2RlODRiNDYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjM5NjgxYmY0MjNjODYyZjVjN2RjYWQzMmE4NmRmMDU2Mjk1NjEzNzVjNDdmZWFkYzVkM2ExYmFhYzdlMzRmMzgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjhjMWI4NTQxNDlkZjE4Njc0OTU3Y2Y1NGUxNjVjMDA0MjFlMGU4NDBlMWE0NWRmNzg0MjY4Y2IzMWQ3Njk3MDgifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_e569f7faf86f4279a050a9e572365ffc",
+      "statement": "「审批人不得批准自己的高危操作」是文档约定的人工约束: approval_records 同时保留 owner_user 与 approver_user 两列, 但表结构不禁止两列同值, 合规性只能通过 approver_user = owner_user 事后审计, 且自批记录会计入「审批通过率」的分子与分母。",
+      "evidence": [
+        {
+          "resource": "repo://data-dictionary.md#L156-L159",
+          "version": "repo-lines-v1:sha256:ae3c8ffc03530a09d18aefa5937fd330f77be0fb24cb8ed0d815ba6a77444e73:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZjEyNTA2YWY1MTY4OTkzNThkNThkY2EwYWJiNmVkMzRkYzFlOWJiMTY4ZmU2ZDYxYmE4YjJmMjAzMjA3OGYyOSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYTFkMzM0Yjg1NTM2YzA4ODk2MDZmZmMwMmMyMDMwYmRlZjkxNzU2NWNlZjBkOTc3NWFlOTUzYjBlNGVhMmY4MSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZGMwNjM2NmYwZjgyYzE4MzI1MjI1OWI2MzNlMmE3Y2I2MDZkMDc2ZGM0YjMzYjQ3YzIwYjZhMjU5YjlmZDY4NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOGVhNzMyNTJjMjJlYTE1NjA0MTI3MTM4ZTFkOGRlNDQ3NDYyN2VmMzNhY2I1OTMwMzk1ZjAzNDI2YjAyZmExOSJ9"
+        },
+        {
+          "resource": "repo://metrics.md#L94-L110",
+          "version": "repo-lines-v1:sha256:c0ad1c1686ba2d0399229bff136431e8d91a02c55197aefc9e9af29c12c08e67:eyJzZWxlY3RlZExpbmVDb3VudCI6MTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdkYzc0MTBhYjFmZTA0NWEyZDMzMDNjZTExYTA1YTEzOTkyMDI0MGU3YWI1YzI0ODZkYzVkNmEwNDFlZWNmMDMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImI5MGM4MjRlNjBjZTAxNjhhODE3OTcyMzJhZDBkMTAxYmQ4ZWEyOTQyYzk1MjQ4NjZhYWY3NzBlNDhhMjUwOWEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImQ4YjllNTNmNWIzMGVkNjNmZWU5MmM5ODMxNzkzYzA4MGViNTQ3ZGM5OTBiMmMxMDAyNDk2ZTE0ZTFhYzdiOWMifQ"
+        },
+        {
+          "resource": "repo://sop.md#L65-L65",
+          "version": "repo-lines-v1:sha256:ad5d728e195018c5d1170b2a56390f6884a07a56fad3cd98841477aca7c543e5:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYWQ1ZDcyOGUxOTUwMThjNWQxMTcwYjJhNTYzOTBmNjg4NGEwN2E1NmZhZDNjZDk4ODQxNDc3YWNhN2M1NDNlNSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYWQ1ZDcyOGUxOTUwMThjNWQxMTcwYjJhNTYzOTBmNjg4NGEwN2E1NmZhZDNjZDk4ODQxNDc3YWNhN2M1NDNlNSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYmEyM2M1N2U1NGNlYTI0MGE2NDk3ZWUxMTIyMDYxODgwYmMzMDBmZjdmODA1NTg4N2QwN2I1NTc5MTYwODMwMiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYThkZjkyNzkyYmRhODI3MGU1MjIwM2ExMDhlYmY1NTI3ODVhZmYzYmE2NmYyZWIzYjhjNmQ4OTM1NmQ0OGUxZCJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_579c2951adf1417894600bec166e032e",
+      "statement": "「审批通过率」按 approval_records.created_at 归属周期, 分子为 action = 'approve' 的行数, 分母为 approve 与 reject 合计行数, 无审批记录时由 nullif(count(*), 0) 返回 NULL 并在报表显示“—”而非 0%; 该比率衡量审批吞吐而非审批合规性。",
+      "evidence": [
+        {
+          "resource": "repo://metrics.md#L94-L110",
+          "version": "repo-lines-v1:sha256:c0ad1c1686ba2d0399229bff136431e8d91a02c55197aefc9e9af29c12c08e67:eyJzZWxlY3RlZExpbmVDb3VudCI6MTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdkYzc0MTBhYjFmZTA0NWEyZDMzMDNjZTExYTA1YTEzOTkyMDI0MGU3YWI1YzI0ODZkYzVkNmEwNDFlZWNmMDMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImI5MGM4MjRlNjBjZTAxNjhhODE3OTcyMzJhZDBkMTAxYmQ4ZWEyOTQyYzk1MjQ4NjZhYWY3NzBlNDhhMjUwOWEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImQ4YjllNTNmNWIzMGVkNjNmZWU5MmM5ODMxNzkzYzA4MGViNTQ3ZGM5OTBiMmMxMDAyNDk2ZTE0ZTFhYzdiOWMifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_84a46546bd284ac5b8ce49e9c844cedf",
+      "statement": "approval_records 与 kb_audit 记录两类不同事物且无共享关联键, 不能 join: 前者记录单次高危操作的审批结论, 后者记录发布、回滚、成员与文档变更动作。",
+      "evidence": [
+        {
+          "resource": "repo://data-dictionary.md#L131-L143",
+          "version": "repo-lines-v1:sha256:5837feccfcd77ee1485369c6b7d130dc02f6a093b7f34c33ff8b7955500a2aa8:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFmMjVjODJiMDFjZmU2NjI4OGJiNmMzNGIzZGZmM2Y1NjRjNGY1Yzc4ZjU3Mzk5YWU2NWEyYjg1MjQ3NWJiNzIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZhMjkwNDA3NTk2ZDYwYTMyMTcyYjNlNzUwOWQwMzBhZDg0YjU5YmZjNTBhYjFhZjJhODk1ZGRkM2QxMWMyYTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImM5MDM3MDhhNDFmY2M0NTI3YjY1OTI3Y2E4OTRmMzVkNjJkODJmNjUwYmY3MTNhMWI2YmMwMTBjMDMwYzJhNDIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjM5NjgxYmY0MjNjODYyZjVjN2RjYWQzMmE4NmRmMDU2Mjk1NjEzNzVjNDdmZWFkYzVkM2ExYmFhYzdlMzRmMzgifQ"
+        },
+        {
+          "resource": "repo://data-dictionary.md#L147-L160",
+          "version": "repo-lines-v1:sha256:18b85c306bb10759539dd951c06090baff820498035680be5faa63e2a0e4c5e2:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjUyNWI5NzkxMGI3MDYwZjhmODBjNTVkYjgwZTk5YmVmNzUxNzJhNTNkMjQwNGEwMDIyNWQwOWEyY2RlODRiNDYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjM5NjgxYmY0MjNjODYyZjVjN2RjYWQzMmE4NmRmMDU2Mjk1NjEzNzVjNDdmZWFkYzVkM2ExYmFhYzdlMzRmMzgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjhjMWI4NTQxNDlkZjE4Njc0OTU3Y2Y1NGUxNjVjMDA0MjFlMGU4NDBlMWE0NWRmNzg0MjY4Y2IzMWQ3Njk3MDgifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_53eca6ad9f3d44e783eaeec507a63ace",
+      "statement": "sop.md 的 PR 评审项要求指标 SQL 能在只读库执行, 而 metrics.md 中的指标 SQL 全部为只读聚合查询; 因此需要走审批的是面向业务库的即席写操作与 DDL, 而非看板指标 SQL。",
+      "evidence": [
+        {
+          "resource": "repo://metrics.md#L1-L21",
+          "version": "repo-lines-v1:sha256:9d1ea6377101bb019054741e95177e72c0b95ad08a302b2053b8956444f5e33a:eyJzZWxlY3RlZExpbmVDb3VudCI6MjEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImJlN2I4NjY0Mzk2MGY0MmQ3YjUwNDYwYTU0ODAxNDI5ZTU3ZmUwNTAwODhmZjcwNzQzODE1MWFiZTRjMTlmZWIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjBmYWViY2YzNGE2NDMwZjVjNzM4OWNkODZlMWVjNTM0ODE5M2FkYzE4OGJhYTRlOWRjM2NmZGQ3YTJlZDA4ZTIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjNiN2Q1M2YyODBkODkyOTc3YmM5YmNlNjU1YWJjYWFlOGUyNTAzMjk2ZGJhNzk1YzUzNDA0MmRjMzUxYjQwNjYifQ"
+        },
+        {
+          "resource": "repo://sop.md#L18-L23",
+          "version": "repo-lines-v1:sha256:fc88aa81e5eb04935241a4bf8f8e1c44ab0c12e414c2b6ed292f190073cae20a:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNDRkOTU3ZTYxMmI1OWY2YjY0MzIxZTBlYTYwMDdhYTg5MjVjYjgxOGQ1ODIzM2M1MWU4YmNmZjEzY2M5NjlkYSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYTkyN2E1Zjg1YzBkYzU5ZmU3YjZiMDg2MmZmYmI5NjRmMWQ0YTY4ZTZiMjZmMTUyZGRmNmJmZWU1YzZmZGVjNCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZGZjM2IwYzM5N2UyZGQ3OGY2OWU2YjhkMGFmNDBhOGU4YWI1MjRhYzJkZmZmYmU5MWQzNmY5NzNlMWE5OGZlYSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTI0YjE1ZjVkNGQ0ZWRmNGE4MzFlNTE2Y2Y0ZjIzZWMxMGU5NDdkY2Q5MWU0YmQ0MjM2MGViZTkxMWJjZmU4YSJ9"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.7.2",
+    "at": "2026-12-28T03:07:14.186Z"
+  }
+}
