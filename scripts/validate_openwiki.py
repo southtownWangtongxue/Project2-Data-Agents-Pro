@@ -11,6 +11,9 @@ import re
 import sys
 from pathlib import Path
 
+# OpenWiki 自动生成的保留页（index/log/instructions），不进 grounded manifest，也无强制 type 字段
+RESERVED_FILES = {"index.md", "log.md", "instructions.md"}
+
 SECRET_PATTERNS = [
     re.compile(r"-----BEGIN [A-Z ]+PRIVATE KEY-----"),
     re.compile(r"(?i)\b(DASHSCOPE|OPENAI|OPENROUTER|ANTHROPIC)_API_KEY\s*="),
@@ -50,8 +53,8 @@ def main() -> int:
     for page in pages:
         text = page.read_text(encoding="utf-8")
         meta = _frontmatter(text)
-        if not meta.get("title"):
-            errors.append(f"{page.relative_to(root)}: missing frontmatter title")
+        if page.name.lower() not in RESERVED_FILES and not meta.get("type"):
+            errors.append(f"{page.relative_to(root)}: missing frontmatter type")
         for pattern in SECRET_PATTERNS:
             if pattern.search(text):
                 errors.append(f"{page.relative_to(root)}: suspected secret")
@@ -85,8 +88,7 @@ def main() -> int:
             for item in items:
                 p = str(item.get("path") if isinstance(item, dict) else item).replace("\\", "/").lstrip("/")
                 listed.add(p[len("openwiki/"):] if p.startswith("openwiki/") else p)
-            # index.md 是结构页，OpenWiki 的 grounded 页面 manifest 不记录它
-            actual = {str(p.relative_to(root)).replace("\\", "/") for p in pages} - {"index.md"}
+            actual = {str(p.relative_to(root)).replace("\\", "/") for p in pages if p.name.lower() not in RESERVED_FILES}
             for missing in sorted(actual - listed):
                 errors.append(f"manifest missing page: {missing}")
         except json.JSONDecodeError as exc:
