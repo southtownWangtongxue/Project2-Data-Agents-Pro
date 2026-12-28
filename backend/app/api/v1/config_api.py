@@ -89,7 +89,7 @@ class LLMParams(BaseModel):
 
 
 class LLMProvider(BaseModel):
-    id: str
+    id: str = ""  # 新增时可不传，由 create_llm 按模型名生成；编辑时由路径参数覆盖
     name: str
     api_base: str
     api_key_env: str = ""

@@ -20,6 +20,19 @@ interface RequestOptions {
   timeoutMs?: number
 }
 
+function errorText(data: unknown, status: number): string {
+  const detail = (data as any)?.detail ?? (data as any)?.message
+  if (typeof detail === 'string' && detail) return detail
+  if (Array.isArray(detail)) {
+    return detail.map(d => {
+      const field = Array.isArray(d?.loc) ? d.loc.filter((x: unknown) => x !== 'body').join('.') : ''
+      return field ? `${field}: ${d?.msg || '参数错误'}` : String(d?.msg || JSON.stringify(d))
+    }).join('；')
+  }
+  if (detail != null) return typeof detail === 'object' ? JSON.stringify(detail) : String(detail)
+  return `HTTP ${status}`
+}
+
 export async function api<T = any>(path: string, opts: RequestOptions = {}): Promise<T> {
   const { method = 'GET', body, timeoutMs = 30000 } = opts
   const headers: Record<string, string> = { 'Content-Type': 'application/json' }
@@ -41,17 +54,13 @@ export async function api<T = any>(path: string, opts: RequestOptions = {}): Pro
          必须把后端 detail 透出,否则用户只会看到误导性的「登录已过期」
          (2026-10-19 实测:输错密码时提示「未登录或登录已过期」) */
       if (path.includes('/auth/login')) {
-        const detail = (data as any)?.detail || '用户名或密码错误'
-        throw new Error(detail)
+        throw new Error(typeof (data as any)?.detail === 'string' ? (data as any).detail : '用户名或密码错误')
       }
       setToken(null)
       if (window.location.pathname !== '/login') window.location.href = '/login'
       throw new Error('登录已过期，请重新登录')
     }
-    if (!resp.ok) {
-      const detail = (data as any)?.detail || (data as any)?.message || `HTTP ${resp.status}`
-      throw new Error(detail)
-    }
+    if (!resp.ok) throw new Error(errorText(data, resp.status))
     return data as T
   } finally {
     clearTimeout(timer)
@@ -74,10 +83,7 @@ export async function apiUpload<T = any>(path: string, file: File, field = 'file
     if (window.location.pathname !== '/login') window.location.href = '/login'
     throw new Error('登录已过期，请重新登录')
   }
-  if (!resp.ok) {
-    const detail = (data as any)?.detail || (data as any)?.message || `HTTP ${resp.status}`
-    throw new Error(detail)
-  }
+  if (!resp.ok) throw new Error(errorText(data, resp.status))
   return data as T
 }
 

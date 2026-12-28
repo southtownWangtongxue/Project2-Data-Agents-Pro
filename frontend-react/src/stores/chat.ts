@@ -713,7 +713,7 @@ export const useChatStore = create<ChatStore>((set, get) => {
       const msg = get().chat.messages.find(m => m.id === msgId)
       if (!msg?.approval) return
       try {
-        await api('/chat/approve', {
+        await api('/approve', {
           method: 'POST',
           body: {
             task_id: msg.approval.threadId,

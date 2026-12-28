@@ -96,7 +96,7 @@ export default function ModelFormDialog({ open, provider, onCancel, onSaved }: P
       api_base: p?.api_base || '',
       api_key: p?.key_mode === 'direct' ? p?.api_key || '' : '',
       model: p?.model || '',
-      temperature: p?.temperature ?? 0.3,
+      temperature: p?.temperature ?? 0.6,
       max_tokens: p?.max_tokens ?? 4096,
       tools: p?.capabilities?.tools ?? true,
       image_input: p?.capabilities?.image_input ?? false,
